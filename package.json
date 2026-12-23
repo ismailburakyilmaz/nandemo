@@ -1,0 +1,22 @@
+{
+  "name": "nandemo",
+  "version": "1.0.0",
+  "description": "AI-native tuval: niyetten kutuya",
+  "scripts": {
+    "test": "TZ=Europe/Istanbul node --test \"tests/*.test.js\"",
+    "test:live": "TZ=Europe/Istanbul node --env-file-if-exists=.env tests/live/run-live.js",
+    "test:e2e": "playwright test",
+    "golden:hash": "node tests/hash-golden.js",
+    "dev": "node tools/dev-server.js"
+  },
+  "license": "MIT",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "gridstack": "^14.1.1"
+  }
+}

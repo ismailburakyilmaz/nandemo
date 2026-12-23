@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Nandemo</title>
+  <meta name="description" content="Boş bir tuval. Ne istediğini söyle, yapay zekâ senin için bir kutu kursun." />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect x='4' y='4' width='24' height='24' rx='7' fill='none' stroke='%233b5bdb' stroke-width='4' stroke-dasharray='7 4.6'/></svg>" />
+  <link rel="stylesheet" href="vendor/gridstack/gridstack.min.css" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <!-- GİRİŞ -->
+  <section id="login-view" class="login" hidden>
+    <form id="login-form" class="login-card" autocomplete="off">
+      <div class="logo"><svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><rect x="4" y="4" width="24" height="24" rx="7" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="7 4.6"/></svg></div>
+      <h1>Nandemo</h1>
+      <p class="meaning"><span lang="ja">何でも</span> · Japonca “ne olursa”</p>
+      <p class="muted">Boş bir tuvalle başlarsın. Ne görmek istediğini söylersin, yapay zekâ senin için bir kutu kurar.</p>
+      <label for="username">Kullanıcı adı</label>
+      <input id="username" name="username" maxlength="24" placeholder="örn. burak" required />
+      <button type="submit" class="primary">Giriş yap</button>
+      <p id="login-error" class="error" role="alert"></p>
+      <p class="fine">Her kullanıcı adı yalnızca kendi tuvalini görür; kutuların bu tarayıcıda saklanır. Yazdığın istekler kutuyu kurması için Google Gemini’ye gider, özel bilgi yazma.</p>
+    </form>
+  </section>
+
+  <!-- TUVAL -->
+  <section id="app-view" hidden>
+    <header class="topbar">
+      <div class="brand"><svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><rect x="4" y="4" width="24" height="24" rx="7" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="7 4.6"/></svg> Nandemo <span id="mock-badge" class="badge" hidden title="Yapay zekâ yerine kurallı taklit çalışıyor">Deneme modu</span>
+        <span id="theme-chip" class="theme-chip" title="Arkaplanı değiştirmek için yaz: “tuvali gece gökyüzü gibi yap”. Geri dönmek için: “arkaplanı otomatiğe al”."></span></div>
+      <div class="user"><span id="who"></span><button id="logout" type="button" class="link-btn">Çıkış</button></div>
+    </header>
+
+    <main class="canvas-wrap">
+      <div id="empty-hint" class="empty-hint">
+        <p>Tuvalin boş.</p>
+        <p class="muted">Aşağıya ne görmek istediğini yaz.</p>
+      </div>
+      <div id="grid" class="grid-stack"></div>
+    </main>
+
+    <footer class="composer-wrap">
+      <p id="status" class="status" role="status" aria-live="polite" hidden></p>
+      <div id="target-chip" class="target-chip" hidden>
+        ✎ <strong id="target-name"></strong> kutusunu düzenliyorsun
+        <button id="target-clear" type="button" aria-label="Düzenlemeyi bırak">×</button>
+      </div>
+      <form id="composer" class="composer">
+        <textarea id="intent" rows="1" maxlength="500" aria-label="Niyetin"></textarea>
+        <button id="mic" type="button" class="icon-btn" title="Sesle söyle" aria-label="Sesle söyle" hidden>🎤</button>
+        <button id="send" type="submit" class="primary">Gönder</button>
+      </form>
+    </footer>
+  </section>
+
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+
+  <script src="vendor/gridstack/gridstack-all.js"></script>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
