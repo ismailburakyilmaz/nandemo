@@ -299,3 +299,15 @@ test('kutunun resmi: konusuna özgü, yazının üstüne binmez, kutu daralınca
   await expect.poll(async () => (await art('Bugünün bilgisi').boundingBox())?.height ?? 0).toBeLessThan(before);
   expect(await overlap('Bugünün bilgisi', '.blk-daily')).toBeLessThanOrEqual(1);
 });
+
+test('“arkaya ... çiz” kutu değil arkaplan isteğidir', async ({ page }) => {
+  await login(page, at('2026-12-23T14:00'), 'sehir');
+  await say(page, 'arkaya yağmurlu gece şehri çiz');
+  await expect(page.locator('.is-building')).toHaveCount(0); // kutu iskeleti çıkmaz
+  await expect(page.locator('#status')).toContainText('Saklayayım mı?');
+  await expect(page.locator('.fx-yagmur')).toBeAttached();
+  await page.locator('#status .bar-yes').click();
+  await expect(items(page)).toHaveCount(0);
+  await page.reload();
+  await expect(page.locator('.fx-yagmur')).toBeAttached();
+});

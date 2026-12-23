@@ -115,7 +115,7 @@ function persist() {
 // Tuval arkaplanı: kutulardan renk alarak gelişir (ya da kullanıcının seçtiği tema)
 let themePreview = null;
 let sceneDrawn = null; // ekrandaki çizim (aynıysa yeniden çizme, yağmur baştan başlamasın)
-const BG_RE = /arka ?plan|tuval|sayfa|manzara/;
+const BG_RE = /arka ?plan|arka(ya|da|sına|sında|ma|mda)( |$)|tuval|sayfa|manzara/;
 function applyCanvasTheme() {
   const active = themePreview ?? data.theme;
   const th = canvasTheme(data.items, now(), active);

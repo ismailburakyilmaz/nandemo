@@ -86,7 +86,9 @@ function mockScene(text, theme) {
   const items = [...(theme?.scene?.items ?? [])];
   const effects = [...(theme?.scene?.effects ?? [])];
   if (/dağ/.test(text)) items.push({ k: 'dag', x: -8, y: 30, w: 88, h: 48, hue: 255, l: 50, s: 20 }, { k: 'dag', x: 58, y: 18, w: 112, h: 60, hue: 260, l: 42, s: 22 });
-  if (!items.some((i) => i.k === 'tepe')) items.push({ k: 'tepe', x: -40, y: 66, w: 150, h: 40, hue: 150, l: 38, s: 30 }, { k: 'tepe', x: 50, y: 70, w: 160, h: 40, hue: 150, l: 32, s: 32 });
+  const city = /şehir|şehri/.test(text);
+  if (city) items.push({ k: 'ay', x: 116, y: 6, w: 14, h: 14 }, ...[[0, 34, 20, 36], [23, 20, 16, 30], [42, 44, 17, 40], [94, 40, 19, 34], [116, 26, 16, 28], [135, 46, 22, 38]].map(([x, y, w, l]) => ({ k: 'bina', x, y, w, h: 90 - y, l })), { k: 'kule', x: 58, y: 16, w: 36, h: 68 }, { k: 'kutu', x: -10, y: 82, w: 180, h: 12, hue: 270, l: 18, s: 15 });
+  else if (!items.some((i) => i.k === 'tepe' || i.k === 'bina')) items.push({ k: 'tepe', x: -40, y: 66, w: 150, h: 40, hue: 150, l: 38, s: 30 }, { k: 'tepe', x: 50, y: 70, w: 160, h: 40, hue: 150, l: 32, s: 32 });
   if (/(^| )ev( |,|$)/.test(text)) items.push({ k: 'cam', x: 72, y: 52, w: 11, h: 20 }, { k: 'ev', x: 86, y: 51, w: 22, h: 22, hue: 60, l: 72, s: 35 });
   if (/yağmur/.test(text)) effects.push('yagmur');
   if (/kar yağ/.test(text)) effects.push('kar');
@@ -97,8 +99,8 @@ function create(text, today, theme) {
   // Netleştirme cevabı eklenmişse ("... Cevap: 15 ocak") tarihi oradan da bulabiliriz
   let m;
 
-  if (/tuval|arkaplan|arka plan|sayfa/.test(text)) {
-    if (/dağ|yağmur|kar yağ|(^| )ev( |,|$)/.test(text)) return mockScene(text, theme);
+  if (/tuval|arkaplan|arka plan|sayfa|arkaya |arkada /.test(text)) {
+    if (/dağ|yağmur|şehir|şehri|kar yağ|(^| )ev( |,|$)/.test(text)) return mockScene(text, theme);
     const hit = THEMES.find(([re]) => re.test(text));
     return hit ? { action: 'theme', theme: hit[1] } : { action: 'theme', theme: { hue: 300, mood: 'pastel', pattern: 'nokta' } };
   }

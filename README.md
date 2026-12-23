@@ -141,10 +141,10 @@ npm run dev                 # http://localhost:3000  (anahtarsız: /?mock=1)
 | 2. Metamorfik | “İstanbul hava durumu” = “İSTANBUL HAVA DURUMU” = “  istanbul   hava durumu!!!” aynı girdiye dönüşmeli. Türkçe İ→i, I→ı tuzağı dahil. Anlam değiştiren fark (8 → 6 bardak) korunmalı | `npm test` | ✅ |
 | 2. Snapshot | Kutunun arkasındaki açıklama metni | `npm test` | ✅ |
 | 2. Örtük kahin | Kutu içeriği taşmasın (`fitHeight`), sayfa çökmesin | `npm test` · e2e | ✅ |
-| 3. Uçtan uca + görsel regresyon | Demo adımlarının hepsi otomatik (giriş, 4+ kutu, Hayır, netleştirme, önizlemeyi değiştirme, iyileştir, çevir, taşı, boyutlandır, sil, yenile, öneri, görünüm değiştirme, tuval teması, 4 tür API hatası, bozuk kayıt) + boş/dolu tuval `toHaveScreenshot` | `npm run test:e2e` | ✅ 18/18 |
+| 3. Uçtan uca + görsel regresyon | Demo adımlarının hepsi otomatik (giriş, 4+ kutu, Hayır, netleştirme, önizlemeyi değiştirme, iyileştir, çevir, taşı, boyutlandır, sil, yenile, öneri, görünüm değiştirme, tuval teması, 4 tür API hatası, bozuk kayıt) + boş/dolu tuval `toHaveScreenshot` | `npm run test:e2e` | ✅ 19/19 |
 | 4. Canlı eval (gerçek Gemini) | Golden set, aynı istek 2 kez → aynı hash mi, metamorfik gruplar, süre, token, maliyet | `npm run test:live` | aşağıda |
 
-**Son çalıştırma:** `npm test` → **93/93**, `npm run test:e2e` → **18/18**
+**Son çalıştırma:** `npm test` → **93/93**, `npm run test:e2e` → **19/19**
 
 ### Determinizm nasıl sağlandı?
 

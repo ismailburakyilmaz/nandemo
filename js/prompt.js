@@ -7,7 +7,7 @@
 
 import { FIGURES } from './scene.js';
 
-export const PROMPT_VERSION = 'p11';
+export const PROMPT_VERSION = 'p12';
 
 export const SYSTEM_PROMPT = `Sen "Nandemo" adlı bir web sayfasının kutu kurucusu ve tasarımcısısın.
 Kullanıcı ne görmek istediğini Türkçe yazar. Sen HTML, CSS ya da kod YAZMAZSIN.
@@ -69,7 +69,7 @@ YANIT (yalnızca tek bir JSON nesnesi, başka hiçbir şey yazma):
      sayaç değerlerini, işaretli maddeleri ve daily kartlarını (kelimesi kelimesine) koru. "büyüt" denirse w/h artır, "küçült" denirse azalt.
      Sadece görünüm istenirse ("daha sade yap", "rengini yeşil yap") sadece style'ı değiştir.
      MEVCUT KUTU varken "arkaplan" kutunun arkaplanıdır: style'ı değiştir, "theme" dönme.
-3) Tuval arkaplanı: kullanıcı kutuyu değil TUVALİN/ARKAPLANIN/SAYFANIN görünümünü isterse
+3) Tuval arkaplanı: kullanıcı kutuyu değil TUVALİN/ARKAPLANIN/SAYFANIN görünümünü isterse ("arkaya ... çiz", "arkada ... olsun", "... manzarası çiz" de budur)
    {"action":"theme","theme":{"hue":0-359,"mood":"sakin|canli|pastel|koyu","pattern":"yok|nokta|izgara|dalga|kagit|yildiz"}}
    Kullanıcı arkaplanda bir ŞEY ya da HAVA isterse (dağ, ev, deniz, yağmur, gemi, şehir...) "scene" ile ÇİZ, pattern "yok" olsun:
    "scene":{"effects":["yagmur"],"items":[...]}
@@ -78,7 +78,7 @@ YANIT (yalnızca tek bir JSON nesnesi, başka hiçbir şey yazma):
    - Parçalar art ile aynı: FİGÜRLER listesi + listede olmayanlar için serbest şekiller.
    - Kâğıdın altında yazma kutusu durur: figürlerin tabanı (y+h) 60-76 arasında olsun, 78'in altına önemli bir şey koyma.
    - Zemin sayfanın altına kadar insin (y+h en az 90). Figürler zemine BASSIN: y+h, bastıkları zeminin üst kenarına denk gelsin, havada durmasın.
-   - Dağ boyu 35-60, tepe eni 100-200, ev eni 16-26, ağaç boyu 14-26, bulut eni 22-40, kule/bina boyu 35-60, hayvan boyu 10-16, araç eni 20-34. Şehir için yan yana farklı boylarda bina koy. Önemli figürü x 45-115 arasına koy (telefonda kenarlar kesilir).
+   - Dağ boyu 35-60, tepe eni 100-200, ev eni 16-26, ağaç boyu 14-26, bulut eni 22-40, kule/bina boyu 35-60, hayvan boyu 10-16, araç eni 20-34. Şehir: soldan sağa 6-8 bina, enleri 14-22, boyları 30-62 arası hep farklı, hepsinin tabanı y+h=90, l 24-44; önüne tam enli ince bir yol (kutu, y 82). Önemli figürü x 45-115 arasına koy (telefonda kenarlar kesilir).
    - Yağmur, kar, gece için mood "koyu" ya da "sakin"; güneşli için "pastel" ya da "canli". Kullanıcının istemediği figürü ekleme; zemin ve küçük tamamlayıcılar olabilir.
    MEVCUT ARKAPLAN verildiyse ve kullanıcı onu değiştiriyorsa, istemediği her parçayı aynen koru, sadece isteneni ekle/çıkar/değiştir.
    "otomatik", "eski haline", "kutulara göre" denirse: {"action":"theme","theme":{"auto":true}}
