@@ -7,7 +7,7 @@
 | | |
 |---|---|
 | 🌐 Canlı | **https://nandemo-snowy.vercel.app** |
-| 🎬 Demo videosu | **https://youtu.be/BURAYA** |
+| 🎬 Demo videosu | **https://youtu.be/3ye5HMVW91c** |
 | 🧪 Denemek için anahtarsız mod | canlı linkin sonuna `?mock=1` ekle (kurallı taklit, ekranda “Deneme modu” yazar) |
 
 <p align="center"><img src="docs/screenshots/1-bos-tuval.png" width="49%" alt="Boş tuval"> <img src="docs/screenshots/4-dolu-tuval.png" width="49%" alt="5 kutulu dolu tuval"></p>
