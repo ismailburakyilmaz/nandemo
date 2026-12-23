@@ -94,7 +94,7 @@ Sadece Vercel'in ortam değişkeninde. Tarayıcı `/api/intent`'e istek atar, an
 Ödev yerel oturumu kabul ediyor ve 3 günlük sürede güvenilir bir sonuç istedim. Eksiği: veriler o tarayıcıda kalıyor. README'de sınırlama olarak yazdım.
 
 **Kota dolarsa ne oluyor?**
-Ücretsiz katmanda günlük sınır model başına sayılıyor. Ayrıca Google'ın modelleri yoğun saatlerde “503” dönebiliyor; canlı denemede başımıza geldi. `askWithFallback()` önce `gemini-3.5-flash-lite`'ı dener. Hata gelirse hemen, 7 saniyede cevap gelmezse de beklerken sıradakini başlatır; ilk geçerli cevap kazanır. Hiçbiri olmazsa kullanıcı anlaşılır bir mesaj ve “Tekrar dene” düğmesi görür.
+Ücretsiz katmanda günlük sınır model başına sayılıyor. Ayrıca Google'ın modelleri yoğun saatlerde “503” dönebiliyor; canlı denemede başımıza geldi. `askWithFallback()` önce `gemini-3.5-flash-lite`'ı dener. Hata gelirse hemen, birkaç saniyede cevap gelmezse de beklerken sıradakini başlatır; ilk geçerli cevap kazanır. Hiçbiri olmazsa kullanıcı anlaşılır bir mesaj ve “Tekrar dene” düğmesi görür.
 
 **Kartlardaki bilgi doğru mu, kim kontrol ediyor?**
 Bilgi destelerini önce güçlü modeller yazar. Onlar doluysa hafif model yazar ve `auditDeck()` ikinci bir çağrıyla şüpheli kartları eler. Bu da garanti değil, o yüzden her cevapta “Doğrula ↗” var. Hangi modelin yazdığı kutunun arkasında görünür.

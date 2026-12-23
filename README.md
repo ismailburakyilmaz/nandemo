@@ -141,7 +141,7 @@ npm run dev                 # http://localhost:3000  (anahtarsız: /?mock=1)
 | 3. Uçtan uca + görsel regresyon | Demo adımlarının hepsi otomatik (giriş, 4+ kutu, Hayır, netleştirme, önizlemeyi değiştirme, iyileştir, çevir, taşı, boyutlandır, sil, yenile, öneri, görünüm değiştirme, tuval teması, 4 tür API hatası, bozuk kayıt) + boş/dolu tuval `toHaveScreenshot` | `npm run test:e2e` | ✅ 15/15 |
 | 4. Canlı eval (gerçek Gemini) | Golden set, aynı istek 2 kez → aynı hash mi, metamorfik gruplar, süre, token, maliyet | `npm run test:live` | aşağıda |
 
-**Son çalıştırma:** `npm test` → **85/85**, `npm run test:e2e` → **15/15**
+**Son çalıştırma:** `npm test` → **86/86**, `npm run test:e2e` → **15/15**
 
 ### Determinizm nasıl sağlandı?
 

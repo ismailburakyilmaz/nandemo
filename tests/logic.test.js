@@ -365,3 +365,11 @@ test('kart denetimi: hafif modelin destesinden şüpheliler elenir, güçlü mod
   r = await run(true, () => { throw new Error('çağrılmamalıydı'); }, { widget: JSON.parse(deck).widget });
   assert.deepEqual([qs(r).length, r.calls], [9, 1]);
 });
+
+test('kart denetimi: ilk denetçi yoğunsa ikincisine sorulur', async () => {
+  const cards = Array.from({ length: 9 }, (_, i) => ({ q: `Soru ${i + 1}?`, a: `Cevap ${i + 1}.` }));
+  const deck = JSON.stringify({ action: 'create', widget: { title: 'Uzay', w: 4, h: 4, blocks: [{ type: 'daily', id: 'd', topic: 'Uzay', cards }] } });
+  const replies = [ok(deck), fail(503), ok('{"keep":[1,2,3,4]}')];
+  const r = await answerIntent({ ...base, models: [{ model: 'm', weak: true }], fetchImpl: async () => replies.shift() });
+  assert.equal(r.envelope.widget.blocks[0].cards.length, 4);
+});

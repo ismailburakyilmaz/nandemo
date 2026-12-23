@@ -15,7 +15,7 @@ import { validateEnvelope, normalizeIntent, LIMITS } from './schema.js';
 export const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
 const LITE_2 = 'gemini-3.1-flash-lite';
 
-// Adım: { model, thinking?, plain?, weak?, delayMs?, timeoutMs? }
+// Adım: { model, thinking?, plain?, weak?, delayMs?, timeoutMs?, hedgeMs? }
 //  plain: model JSON modunu desteklemeyebilir (Gemma); istemle yetinilir
 //  weak:  bilgi destesini bu model yazdıysa kartlar bir kez daha denetlenir
 const everyday = (primary) => [
@@ -31,9 +31,9 @@ const everyday = (primary) => [
 // Bilgi destesi (daily): canlı denemede Lite, kelime kökenlerinde yanlış cevap yazdı.
 // Deste haftada bir kurulduğu için güçlü modellerin düşük günlük kotası yetiyor.
 const knowledge = (primary) => [
-  { model: 'gemini-4-hydrogen', thinking: 'low', timeoutMs: 25000 },
-  { model: 'gemini-3.8-flash', thinking: 'low', timeoutMs: 25000 },
-  { model: 'gemini-3.6-flash', thinking: 'low', timeoutMs: 25000 },
+  { model: 'gemini-4-hydrogen', thinking: 'low', timeoutMs: 25000, hedgeMs: 8000 },
+  { model: 'gemini-3.8-flash', thinking: 'low', timeoutMs: 25000, hedgeMs: 8000 },
+  { model: 'gemini-3.6-flash', thinking: 'low', timeoutMs: 25000, hedgeMs: 8000 },
   { model: primary, thinking: 'high', timeoutMs: 25000, weak: true },
   { model: LITE_2, weak: true },
   { model: 'gemma-4-31b-it', plain: true, timeoutMs: 25000, weak: true },
@@ -137,7 +137,7 @@ const sleep = (ms) => new Promise((r) => { setTimeout(r, ms); });
 // Adımları sırayla dener. Bir adım hata verirse HEMEN, hedgeMs içinde cevap
 // vermezse onu bekleyerek YANINA sıradakini başlatır; ilk geçerli cevap kazanır.
 // Hepsi başarısızsa kullanıcıya en çok yardımı olan hatayı fırlatır.
-export function askWithFallback({ models, budgetMs = 48000, hedgeMs = 7000, ...opts }) {
+export function askWithFallback({ models, budgetMs = 38000, hedgeMs = 4000, ...opts }) {
   const steps = models.map((m) => (typeof m === 'string' ? { model: m } : m));
   const t0 = performance.now();
   const errors = [];
@@ -157,7 +157,7 @@ export function askWithFallback({ models, budgetMs = 48000, hedgeMs = 7000, ...o
         }
         return;
       }
-      const { delayMs = 0, weak = false, timeoutMs = 15000, ...step } = steps[next++];
+      const { delayMs = 0, weak = false, timeoutMs = 15000, hedgeMs: wait = hedgeMs, ...step } = steps[next++];
       active += 1;
       (delayMs ? sleep(delayMs) : Promise.resolve())
         .then(() => askGemini({ ...opts, ...step, timeoutMs: Math.min(timeoutMs, left - delayMs) }))
@@ -168,7 +168,7 @@ export function askWithFallback({ models, budgetMs = 48000, hedgeMs = 7000, ...o
           errors.push({ model: step.model, error: e });
           launch();
         });
-      timer = setTimeout(launch, hedgeMs + delayMs);
+      timer = setTimeout(launch, wait + delayMs);
     };
     launch();
   });
@@ -189,13 +189,20 @@ Bir kartı SADECE şu üçü de doğruysa tut:
 3. Cevap soruda zaten söylenmiyor ve kendi içinde çelişmiyor.
 En küçük şüphede at. Yanıtın yalnızca şu JSON olsun: {"keep":[tutulan kart numaraları]}`;
 
-export async function auditDeck(widget, { model = DEFAULT_MODEL, ...opts }) {
+export async function auditDeck(widget, opts) {
   const deck = widget.blocks.find((b) => b.type === 'daily');
   const user = deck.cards.map((c, i) => `${i + 1}. Soru: ${c.q}\n   Cevap: ${c.a}`).join('\n');
-  const { text } = await callModel({ ...opts, model, system: AUDIT_PROMPT, user, thinking: 'high', timeoutMs: 15000 });
-  const { keep } = extractJson(text);
-  if (!Array.isArray(keep)) throw new LlmError('bad_output', 'Denetim okunamadı.');
-  return deck.cards.filter((_, i) => keep.includes(i + 1));
+  let last;
+  // Denetçi de yoğun olabilir: ikinci bir modele sor
+  for (const step of [{ model: DEFAULT_MODEL, thinking: 'high' }, { model: LITE_2 }]) {
+    try {
+      const { text } = await callModel({ ...opts, ...step, system: AUDIT_PROMPT, user, timeoutMs: 9000 });
+      const { keep } = extractJson(text);
+      if (!Array.isArray(keep)) throw new LlmError('bad_output', 'Denetim okunamadı.');
+      return deck.cards.filter((_, i) => keep.includes(i + 1));
+    } catch (e) { last = e; }
+  }
+  throw last;
 }
 
 // Sunucunun kullandığı tek kapı: tarif al, gerekiyorsa kartları denetle
