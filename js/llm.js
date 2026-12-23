@@ -13,7 +13,7 @@ import { mockAsk } from './mock-llm.js';
 
 export class UserFacingError extends Error {}
 
-const TIMEOUT_MS = 43000;
+const TIMEOUT_MS = 58000;
 
 export function isMockMode(search = location.search) {
   return new URLSearchParams(search).get('mock') === '1';
@@ -59,12 +59,13 @@ export async function askForBox({ intent, widget, canvas }) {
   if (!res.ok) {
     const msg = data?.error?.message;
     if (res.status === 404) throw new UserFacingError('Yapay zekâ servisi bulunamadı. (Site Vercel üzerinde mi çalışıyor? Denemek için adrese ?mock=1 ekleyebilirsin.)');
-    throw new UserFacingError(msg ? `Kutu kurulamadı: ${msg}` : `Kutu kurulamadı (hata ${res.status}).`);
+    throw new UserFacingError(msg || `Kutu kurulamadı (hata ${res.status}).`);
   }
 
   const env = checked(data);
-  cacheSet(cacheKey, stripMeta(env));
-  return env;
+  const slim = stripMeta(env);
+  cacheSet(cacheKey, slim);
+  return slim;
 }
 
 // Sunucu doğrulasa bile tarayıcıda da doğrularız (savunma derinliği)
@@ -79,5 +80,5 @@ function checked(env) {
 
 function stripMeta(env) {
   const { meta, ...rest } = env;
-  return rest;
+  return meta?.model ? { ...rest, meta: { model: meta.model, tried: meta.tried, audited: meta.audited } } : rest;
 }

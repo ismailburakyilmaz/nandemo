@@ -6,18 +6,18 @@
 // değişkeninde (GEMINI_API_KEY) durur; tarayıcıya hiç gitmez.
 // =============================================================
 
-import { askWithFallback, LlmError, modelsFor } from '../js/gemini.js';
+import { answerIntent, LlmError, modelsFor } from '../js/gemini.js';
 import { validateTarif, isValidTimeZone } from '../js/schema.js';
 import { SURFACES, SHAPES } from '../js/style.js';
 import { PROMPT_VERSION } from '../js/prompt.js';
 
-const STATUS = { timeout: 504, quota: 429, upstream: 502, bad_output: 502, config: 500 };
+const STATUS = { timeout: 504, busy: 503, quota: 429, upstream: 502, bad_output: 502, config: 500 };
 
 function fail(res, status, code, message) {
   res.status(status).json({ error: { code, message } });
 }
 
-export const config = { maxDuration: 45 };
+export const config = { maxDuration: 60 };
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') return fail(res, 405, 'method', 'Sadece POST kabul edilir.');
@@ -39,7 +39,7 @@ export default async function handler(req, res) {
 
   const models = modelsFor(intent, process.env.GEMINI_MODEL || undefined, widget);
   try {
-    const { envelope, usage, model } = await askWithFallback({
+    const { envelope, usage, model, tried, audited } = await answerIntent({
       apiKey: process.env.GEMINI_API_KEY,
       models,
       intent,
@@ -49,10 +49,10 @@ export default async function handler(req, res) {
       canvas,
     });
     res.setHeader('cache-control', 'no-store');
-    return res.status(200).json({ ...envelope, meta: { model, prompt: PROMPT_VERSION, usage } });
+    return res.status(200).json({ ...envelope, meta: { model, prompt: PROMPT_VERSION, usage, tried, audited } });
   } catch (e) {
     if (e instanceof LlmError) {
-      console.error('[intent]', e.code, e.message, e.details ?? '');
+      console.error('[intent]', e.code, e.message, e.details ?? '', e.tried ?? '');
       return fail(res, STATUS[e.code] ?? 500, e.code, e.message);
     }
     console.error('[intent] beklenmeyen hata', e);

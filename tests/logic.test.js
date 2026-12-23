@@ -302,18 +302,66 @@ const { parseMet } = await import('../js/render.js');
 test('bilgi desteleri güçlü modele, diğer istekler günlük kotası yüksek modele gider', () => {
   for (const s of ['Her gün bana bir kelimenin nereden geldiğini öğret', 'her sabah bana uzaydan bir bilgi ver', '“Uzay” destesi bitti. Aynı daily id…']) assert.equal(isKnowledgeIntent(s), true, s);
   for (const s of ['günde 8 bardak su', 'annemi haftada 2 kez arayayım', 'samsun hava durumu', 'her gün ilacımı içtim mi işaretleyeyim']) assert.equal(isKnowledgeIntent(s), false, s);
-  assert.equal(modelsFor('samsun hava durumu')[0], DEFAULT_MODEL);
+  assert.equal(modelsFor('samsun hava durumu')[0].model, DEFAULT_MODEL);
   const deck = { blocks: [{ type: 'daily' }] };
   assert.equal(isKnowledgeIntent('sorular daha zor olsun', deck), true);
   assert.equal(isKnowledgeIntent('mavi yap', deck), false);
   const m = modelsFor('her gün bana bir şey öğret');
-  assert.notEqual(m[0], DEFAULT_MODEL);
-  assert.ok(m.includes(DEFAULT_MODEL));
-  assert.equal(new Set(m).size, m.length);
+  assert.ok(!m[0].weak && m[0].model !== DEFAULT_MODEL);
+  assert.ok(m.some((x) => x.model === DEFAULT_MODEL && x.weak)); // güçlüler doluysa Lite yazar, kartlar denetlenir
 });
 test('yedek hava durumu servisi (MET Norway) doğru okunur', () => {
   const mk = (c) => ({ properties: { timeseries: [{ data: { instant: { details: { air_temperature: 7.6 } }, next_1_hours: { summary: { symbol_code: c } } } }] } });
   assert.deepEqual(parseMet(mk('lightrain')), { temp: 8, icon: '🌧️', desc: 'Yağmurlu' });
   assert.equal(parseMet(mk('partlycloudy_day')).desc, 'Az bulutlu');
   assert.equal(parseMet(mk('cloudy')).desc, 'Bulutlu');
+});
+
+// ---------- yoğunluk (503), geciken model, kart denetimi ----------
+import { answerIntent } from '../js/gemini.js';
+const ok = (text) => ({ ok: true, status: 200, json: async () => ({ candidates: [{ content: { parts: [{ text: 'düşünüyorum', thought: true }, { text }] } }] }), text: async () => text });
+const fail = (status) => ({ ok: false, status, json: async () => ({}), text: async () => '' });
+const modelOf = (url) => url.match(/models\/([^:]+)/)[1];
+const boxJson = JSON.stringify({ action: 'create', widget: okWidget });
+
+test('503 → busy; yoğunluk geçince ikinci turda kutu kurulur, denenenler raporlanır', async () => {
+  await expectCode('busy', { fetchImpl: async () => fail(503) });
+  let n = 0;
+  const r = await askWithFallback({ ...base, models: ['a', 'b', { model: 'a', delayMs: 20 }], fetchImpl: async () => (++n < 3 ? fail(503) : ok(boxJson)) });
+  assert.equal(r.model, 'a');
+  assert.deepEqual(r.tried, ['a: busy', 'b: busy']);
+  // Biri kota, biri yoğun: kullanıcıya "birkaç saniye sonra dene" demek daha doğru
+  await assert.rejects(askWithFallback({ ...base, models: ['a', 'b'], fetchImpl: async (u) => fail(modelOf(u) === 'a' ? 429 : 503) }), (e) => e.code === 'busy');
+});
+
+test('model gecikirse sıradaki yanına başlatılır, ilk gelen kazanır', async () => {
+  const slow = (ms) => new Promise((res) => { setTimeout(() => res(ok(boxJson)), ms); });
+  const t0 = performance.now();
+  const r = await askWithFallback({ ...base, models: ['yavas', 'hizli'], hedgeMs: 30, fetchImpl: (u) => slow(modelOf(u) === 'yavas' ? 600 : 5) });
+  assert.equal(r.model, 'hizli');
+  assert.ok(performance.now() - t0 < 400);
+});
+
+test('kart denetimi: hafif modelin destesinden şüpheliler elenir, güçlü modelinki denetlenmez, denetim çökerse deste geçer', async () => {
+  const cards = Array.from({ length: 9 }, (_, i) => ({ q: `Soru ${i + 1}?`, a: `Cevap ${i + 1}.` }));
+  const deck = JSON.stringify({ action: 'create', widget: { title: 'Uzay', w: 4, h: 4, blocks: [{ type: 'daily', id: 'd', topic: 'Uzay', cards }] } });
+  const run = (weak, audit, extra = {}) => {
+    let calls = 0;
+    return answerIntent({ ...base, ...extra, models: [{ model: 'm', weak }], fetchImpl: async () => (++calls === 1 ? ok(deck) : audit()) }).then((r) => ({ ...r, calls }));
+  };
+  const qs = (r) => r.envelope.widget.blocks[0].cards.map((c) => Number(c.q.match(/\d+/)[0]));
+
+  let r = await run(true, () => ok('Buyrun: {"keep":[1,3,5,6,9]}'));
+  assert.deepEqual(qs(r), [1, 3, 5, 6, 9]);
+  assert.match(r.audited, /9 karttan 5/);
+  r = await run(false, () => { throw new Error('çağrılmamalıydı'); });
+  assert.deepEqual([qs(r), r.calls], [[1, 2, 3, 4, 5, 6, 7], 1]);
+  r = await run(true, () => fail(503));
+  assert.equal(qs(r).length, 7);
+  assert.match(r.audited, /denetlenemedi/);
+  r = await run(true, () => ok('{"keep":[2]}'));
+  assert.equal(r.envelope.action, 'reject'); // emin değilse uydurmaz
+  // Sadece görünüm değiştiyse kartlara dokunulmaz
+  r = await run(true, () => { throw new Error('çağrılmamalıydı'); }, { widget: JSON.parse(deck).widget });
+  assert.deepEqual([qs(r).length, r.calls], [9, 1]);
 });

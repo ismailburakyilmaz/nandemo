@@ -188,6 +188,8 @@ function createCard(id) {
     el: item,
     barKind: null, // 'preview' | 'suggest' | null
 
+    by: null, // tarifi yazan model (arka yüzde görünür)
+
     render(tarif, { previewMode = false } = {}) {
       const st = resolveStyle(tarif);
       content.className = `grid-stack-item-content card shape-${st.shape} surface-${st.surface} mood-${st.mood}${previewMode ? ' is-preview' : ''}${target === id ? ' is-target' : ''}`;
@@ -253,6 +255,10 @@ function createCard(id) {
       const look = el('p', 'back-look', describeStyle(st));
       const details = el('details', 'back-json');
       details.append(el('summary', null, 'Yapay zekânın yazdığı JSON'), el('pre', null, JSON.stringify(tarif, null, 2)));
+      if (card.by?.model) {
+        const extra = [card.by.audited, card.by.tried?.length ? `önce denenenler: ${card.by.tried.join(', ')}` : null].filter(Boolean);
+        details.append(el('p', 'back-by', `Yazan model: ${card.by.model}${extra.length ? ` (${extra.join('; ')})` : ''}`));
+      }
       back.replaceChildren(bhead, intro, ol, look, details);
     },
 
@@ -289,6 +295,7 @@ function button(label, title, onClick, cls = 'icon-btn') {
 
 function mountCard(it) {
   const card = createCard(it.id);
+  card.by = it.by ?? null;
   card.render(it.tarif);
   grid.makeWidget(card.el, { x: it.x, y: it.y, w: it.w, h: it.h, id: it.id });
   cards.set(it.id, card);
@@ -324,18 +331,18 @@ function freeSpot(w, h) {
 // =============================================================
 // ÖNİZLEME VE ONAY (Z3, Z4)
 // =============================================================
-function showCreatePreview(tarif) {
+function showCreatePreview(tarif, by) {
   const card = createCard(`preview-${uid()}`);
   card.render(tarif, { previewMode: true });
   // Önizlemede altta onay çubuğu var; içerik sığsın diye geçici olarak 1 satır uzun
   grid.makeWidget(card.el, { w: tarif.w, h: Math.min(tarif.h + 1, 7), autoPosition: true, id: card.id });
-  preview = { kind: 'create', card, tarif, history: [] };
+  preview = { kind: 'create', card, tarif, by, history: [] };
   card.showBar('preview', 'Saklayayım mı?', 'Evet', 'Hayır', acceptPreview, rejectPreview);
   updateEmptyHint();
   previewOpened();
 }
 
-function showUpdatePreview(itemId, tarif) {
+function showUpdatePreview(itemId, tarif, by) {
   const card = cards.get(itemId);
   const it = data.items.find((x) => x.id === itemId);
   if (!card || !it) return;
@@ -343,7 +350,7 @@ function showUpdatePreview(itemId, tarif) {
   card.render(tarif, { previewMode: true });
   // Modele kutunun ekrandaki gerçek boyu gitti; dönen w/h de gerçek boydur ("küçült" gerçekten küçültür)
   if (tarif.w !== it.w || tarif.h !== it.h) grid.update(card.el, isWide() ? { w: tarif.w, h: tarif.h } : { h: tarif.h });
-  preview = { kind: 'update', card, tarif, itemId, history: [] };
+  preview = { kind: 'update', card, tarif, by, itemId, history: [] };
   card.showBar('preview', 'Saklayayım mı?', 'Evet', 'Hayır', acceptPreview, rejectPreview);
   previewOpened();
 }
@@ -428,7 +435,7 @@ function acceptPreview() {
   if (preview.kind === 'create') {
     const n = preview.card.el.gridstackNode ?? {};
     const h = n.h === Math.min(preview.tarif.h + 1, 7) ? preview.tarif.h : (n.h ?? preview.tarif.h); // kullanıcı boyutlandırmadıysa asıl boy
-    const it = { id: uid(), x: n.x ?? 0, y: n.y ?? 0, w: n.w ?? preview.tarif.w, h, tarif: preview.tarif };
+    const it = { id: uid(), x: n.x ?? 0, y: n.y ?? 0, w: n.w ?? preview.tarif.w, h, tarif: preview.tarif, by: preview.by };
     // Telefonda tuval tek sütun: oradaki genişliği (1) kaydetmeyiz, masaüstü için boş yer hesaplarız
     if (!isWide()) Object.assign(it, freeSpot(preview.tarif.w, h), { w: preview.tarif.w });
     grid.removeWidget(preview.card.el, true, false);
@@ -440,6 +447,8 @@ function acceptPreview() {
     if (it) {
       const n = preview.card.el.gridstackNode ?? {};
       it.tarif = preview.tarif;
+      it.by = preview.by ?? it.by;
+      preview.card.by = it.by ?? null;
       Object.assign(it, isWide() ? { x: n.x ?? it.x, y: n.y ?? it.y, w: n.w ?? it.w, h: n.h ?? it.h } : { w: preview.tarif.w, h: preview.tarif.h });
       preview.card.hideBar();
       preview.card.render(it.tarif);
@@ -558,7 +567,7 @@ async function submit(raw, { forceTarget } = {}) {
     env = await askForBox({ intent, widget: it ? withRealSize(it) : undefined, canvas: canvasSummary(it?.id) });
   } catch (e) {
     if (themeBefore) previewTheme(themeBefore); // karar düğmeleri kaybolmasın
-    if (themeBefore) toast(errorText(e)); else setStatus(errorText(e), 'error');
+    if (themeBefore) toast(errorText(e)); else setStatus(errorText(e), 'error', [['↻ Tekrar dene', () => submit(raw, { forceTarget }), 'chip-btn']]);
     return;
   } finally {
     setBusy(false);
@@ -593,8 +602,8 @@ async function submit(raw, { forceTarget } = {}) {
       if (!target) $('#intent').placeholder = defaultPlaceholder();
       // içerik sığsın (örtük kahin: taşma olmasın) + günlük destenin başlangıcını biz basarız
       const tarif = rollCounters(stampDaily(fitHeight(env.widget), it?.tarif, todayStr()), todayStr());
-      if (it) showUpdatePreview(it.id, tarif);
-      else showCreatePreview(tarif);
+      if (it) showUpdatePreview(it.id, tarif, env.meta);
+      else showCreatePreview(tarif, env.meta);
     }
   }
 }
@@ -623,6 +632,7 @@ async function refinePreview(text) {
     if (preview !== p) return; // beklerken Evet/Hayır denmiş
     if (env.widget) {
       $('#intent').value = '';
+      if (env.meta) p.by = { ...env.meta, audited: env.meta.audited ?? p.by?.audited };
       changePreview(rollCounters(stampDaily(fitHeight(env.widget), p.tarif, todayStr()), todayStr()), 'Değiştirdim. Böyle nasıl?');
     } else {
       previewStatus(env.question ?? env.message ?? 'Bu kutuyu nasıl değiştireyim? Sayfanın arkaplanını kutuya karar verdikten sonra değiştirebiliriz.');
@@ -634,8 +644,11 @@ async function refinePreview(text) {
   }
 }
 
+let slowTimer = null;
 function setBusy(b) {
   busy = b;
+  clearTimeout(slowTimer);
+  if (b) slowTimer = setTimeout(() => setStatus('Yapay zekâ biraz yoğun, hâlâ deniyorum…', 'loading'), 9000);
   $('#send').disabled = b;
   $('#composer').classList.toggle('busy', b);
 }

@@ -107,7 +107,7 @@ flowchart LR
 | `js/clock.js` | Tek “şu an” kaynağı (`?now=` ile sabitlenebilir) |
 | `js/mock-llm.js` | Deneme modu: anahtarsız ve deterministik kurallı taklit |
 
-**Teknolojiler:** Düz JavaScript (ES modülleri, derleme adımı yok) · gridstack.js 14 (repoya dahil, CDN'e bağımlı değil) · Google Gemini API (`gemini-3.5-flash-lite`; kota dolarsa sırayla `gemini-3.1-flash-lite` ve `gemini-3.6-flash`; bilgi destelerinde önce `gemini-3.8-flash`; ücretsiz katman) · Vercel · Open-Meteo, yedeği MET Norway (anahtarsız hava durumu) · Node test runner · Playwright
+**Teknolojiler:** Düz JavaScript (ES modülleri, derleme adımı yok) · gridstack.js 14 (repoya dahil, CDN'e bağımlı değil) · Google Gemini API (`gemini-3.5-flash-lite`; dolu ya da yavaşsa sıradaki modeller devreye girer; bilgi destelerinde önce `gemini-4-hydrogen` ve `gemini-3.8-flash`; hepsi ücretsiz katman) · Vercel · Open-Meteo, yedeği MET Norway (anahtarsız hava durumu) · Node test runner · Playwright
 
 ## Güvenlik
 
@@ -138,16 +138,16 @@ npm run dev                 # http://localhost:3000  (anahtarsız: /?mock=1)
 | 2. Metamorfik | “İstanbul hava durumu” = “İSTANBUL HAVA DURUMU” = “  istanbul   hava durumu!!!” aynı girdiye dönüşmeli. Türkçe İ→i, I→ı tuzağı dahil. Anlam değiştiren fark (8 → 6 bardak) korunmalı | `npm test` | ✅ |
 | 2. Snapshot | Kutunun arkasındaki açıklama metni | `npm test` | ✅ |
 | 2. Örtük kahin | Kutu içeriği taşmasın (`fitHeight`), sayfa çökmesin | `npm test` · e2e | ✅ |
-| 3. Uçtan uca + görsel regresyon | Demo adımlarının hepsi otomatik (giriş, 4+ kutu, Hayır, netleştirme, önizlemeyi değiştirme, iyileştir, çevir, taşı, boyutlandır, sil, yenile, öneri, görünüm değiştirme, tuval teması, 4 tür API hatası, bozuk kayıt) + boş/dolu tuval `toHaveScreenshot` | `npm run test:e2e` | ✅ 14/14 |
+| 3. Uçtan uca + görsel regresyon | Demo adımlarının hepsi otomatik (giriş, 4+ kutu, Hayır, netleştirme, önizlemeyi değiştirme, iyileştir, çevir, taşı, boyutlandır, sil, yenile, öneri, görünüm değiştirme, tuval teması, 4 tür API hatası, bozuk kayıt) + boş/dolu tuval `toHaveScreenshot` | `npm run test:e2e` | ✅ 15/15 |
 | 4. Canlı eval (gerçek Gemini) | Golden set, aynı istek 2 kez → aynı hash mi, metamorfik gruplar, süre, token, maliyet | `npm run test:live` | aşağıda |
 
-**Son çalıştırma:** `npm test` → **82/82**, `npm run test:e2e` → **14/14**
+**Son çalıştırma:** `npm test` → **85/85**, `npm run test:e2e` → **15/15**
 
 ### Determinizm nasıl sağlandı?
 
 | Determinizmin düşmanı (ders) | Bu projede |
 |---|---|
-| Rastgelelik | `temperature: 0`, sabit model, sabit ve sürümlü istem |
+| Rastgelelik | `temperature: 0`, sabit ve sürümlü istem, sabit model sırası. Yoğunlukta başka model cevap verebilir; hangisinin yazdığı kutunun arkasında görünür |
 | Saat / `Date.now()` | Tek kaynak `clock.js`. LLM'e “bugün” parametre olarak gidiyor. Tuvalin akşam tonu da aynı saatten. Testlerde ve demoda `?now=2026-12-21T14:00&freeze=1` |
 | Ağ, canlı API | Uçtan uca testte Gemini yerine deterministik deneme modu, Open-Meteo yerine sahte yanıt. Uygulamada aynı niyet + gün + kutu için önbellek |
 | Font düşmesi | Sadece sistem yazı tipleri, dışarıdan font yüklenmiyor |
@@ -170,7 +170,8 @@ Gemini'nin ücretsiz katmanında **0 TL**. Ücretli katman olsaydı (girdi $0.30
 ## Sınırlamalar (dürüstçe)
 
 - Giriş gerçek bir kimlik doğrulama değil. Kullanıcı adıyla yerel oturum açılıyor, veriler o tarayıcıda kalıyor. Ödev bunu kabul ediyor, ama çok cihazlı kullanım için Supabase Auth + veritabanı gerekir.
-- `/api/intent` için istek sınırlaması (rate limit) yok. Ücretsiz kota model başına sayıldığı için üç model sırayla denenir; hepsi dolarsa kullanıcı “kota doldu” mesajı görür.
+- `/api/intent` için istek sınırlaması (rate limit) yok. Ücretsiz kota model başına sayıldığı için beş farklı model denenir; hepsi doluysa kullanıcı anlaşılır bir mesaj ve “Tekrar dene” görür.
+- Günlük kartları yapay zekâ yazar, yanlış olabilir. Hafif model yazdıysa ikinci bir çağrı şüpheli kartları eler; her cevabın yanında yine de “Doğrula ↗” bağlantısı var.
 - Günlük kartların cevaplarını yapay zekâ yazar, yanlış olabilir. Bu yüzden kartlarda “Doğrula” bağlantısı var; otomatik doğruluk denetimi yok.
 - Yazılan istekler Gemini'ye gider. Ücretsiz katmanda Google bunları ürünlerini geliştirmek için kullanabilir; giriş ekranında özel bilgi yazılmaması söylenir.
 - Telefonda tuval tek sütuna iner. Bu görünümde yapılan taşımalar masaüstü düzenini bozmasın diye kaydedilmez.

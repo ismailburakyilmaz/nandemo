@@ -207,3 +207,22 @@ test('telefonda Evet/Hayır hiçbir zaman alttaki yazma alanının arkasında ka
   }
   await expect(items(page)).toHaveCount(4);
 });
+
+test('yoğunlukta: anlaşılır mesaj, istek kaybolmaz, Tekrar dene çalışır, arkada yazan model görünür', async ({ page }) => {
+  await login(page, at('2026-12-23T14:00').replace('mock=1&', ''), 'yogun');
+  let up = false;
+  await page.route('**/api/intent', (r) => (up
+    ? r.fulfill({ json: { action: 'create', widget: { title: 'Not', emoji: '📝', w: 3, h: 3, blocks: [{ type: 'text', text: 'Süt al' }] }, meta: { model: 'gemini-3.5-flash-lite', tried: ['gemini-3.8-flash: busy'] } } })
+    : r.fulfill({ status: 503, json: { error: { code: 'busy', message: 'Yapay zekâ şu an çok yoğun. Birkaç saniye sonra tekrar dene.' } } })));
+  await say(page, 'not: süt al');
+  await expect(page.locator('#status')).toContainText('çok yoğun');
+  await expect(page.locator('#intent')).toHaveValue('not: süt al');
+  up = true;
+  await page.getByRole('button', { name: 'Tekrar dene' }).click();
+  await yes(page);
+  await page.reload();
+  const c = card(page, 'Not');
+  await c.locator('button[title="Kutuyu çevir: tarifi göster"]').click();
+  await c.locator('summary').click();
+  await expect(c.locator('.back-by')).toContainText('gemini-3.5-flash-lite');
+});
