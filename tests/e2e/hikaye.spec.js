@@ -5,7 +5,8 @@ const at = (now) => `/?mock=1&now=${now}&freeze=1`;
 const items = (page) => page.locator('.grid-stack-item:not([gs-id^="preview-"]):not(.grid-stack-placeholder)');
 const card = (page, title) => page.locator('.grid-stack-item', { has: page.locator('.card-front .card-title', { hasText: title }) });
 const say = async (page, text) => { await page.fill('#intent', text); await page.press('#intent', 'Enter'); };
-const yes = (page) => page.locator('.is-preview .bar-yes').click();
+// Kutu saklandıktan sonra ~0,3 sn yerine oturur; insan da o sürede başka yere basamaz
+const yes = async (page) => { await page.locator('.is-preview .bar-yes').click(); await page.waitForTimeout(400); };
 
 test.beforeEach(async ({ page }) => {
   await page.route(/open-meteo\.com/, (r) => r.fulfill({ json: r.request().url().includes('geocoding') ? { results: [{ name: 'Samsun', latitude: 41.3, longitude: 36.3 }] } : { current: { temperature_2m: 7.6, weather_code: 61 } } }));
@@ -144,6 +145,7 @@ test('önizleme: karar şeridi öne çıkar; saklamadan önce yazarak ya da tek 
 
   // Tek dokunuş: renk (yapay zekâya gitmez), geri dönüş
   const h0 = await hue();
+  const art0 = await p.locator('.card-art svg').evaluate((e) => e.innerHTML);
   await page.getByRole('button', { name: 'Başka renk' }).click();
   expect(await hue()).not.toBe(h0);
   await page.getByRole('button', { name: 'Öncekine dön' }).click();
@@ -151,7 +153,8 @@ test('önizleme: karar şeridi öne çıkar; saklamadan önce yazarak ya da tek 
 
   // Yazarak: çizim ekle, sonra anlaşılmayan bir istek önizlemeyi bozmaz
   await say(page, 'kedi çizimleri ekle');
-  await expect(p.locator('.card-stickers')).toContainText('🐈');
+  const drawing = () => p.locator('.card-art svg').evaluate((e) => e.innerHTML);
+  await expect.poll(drawing).not.toBe(art0);
   await say(page, 'bilinmeyen bir şey');
   await expect(page.locator('#status')).toContainText('anlayamadım');
   await expect(p.locator('.bar-preview')).toBeVisible();
@@ -161,7 +164,7 @@ test('önizleme: karar şeridi öne çıkar; saklamadan önce yazarak ya da tek 
   await say(page, 'evet');
   await expect(items(page)).toHaveCount(2);
   await page.reload();
-  await expect(card(page, 'Bugünün bilgisi').locator('.card-stickers')).toContainText('🐾');
+  expect(await card(page, 'Bugünün bilgisi').locator('.card-art svg').evaluate((e) => e.innerHTML)).not.toBe(art0);
 
   // Var olan kutuyu düzenlerken Hayır: art arda değişikliklerden sonra ilk haline döner
   const water = card(page, 'Su takibi');
@@ -225,4 +228,74 @@ test('yoğunlukta: anlaşılır mesaj, istek kaybolmaz, Tekrar dene çalışır,
   await c.locator('button[title="Kutuyu çevir: tarifi göster"]').click();
   await c.locator('summary').click();
   await expect(c.locator('.back-by')).toContainText('gemini-3.5-flash-lite');
+});
+
+test('kutu kurulurken tuvalde iskelet görünür; cevap da gelse hata da olsa kalkar', async ({ page }) => {
+  await login(page, at('2026-12-23T14:00').replace('mock=1&', ''), 'iskelet');
+  let go; let status = 503;
+  await page.route('**/api/intent', async (r) => {
+    await new Promise((res) => { go = res; });
+    return r.fulfill(status === 200 ? { json: { action: 'create', widget: { title: 'Not', w: 3, h: 2, blocks: [{ type: 'text', text: 'Süt al' }] } } } : { status, json: { error: { code: 'busy', message: 'Yapay zekâ şu an çok yoğun.' } } });
+  });
+  await say(page, 'not: süt al');
+  await expect(page.locator('.is-building')).toBeVisible();
+  await expect(page.locator('#empty-hint')).toBeHidden();
+  go();
+  await expect(page.locator('.is-building')).toHaveCount(0);
+  await expect(page.locator('#empty-hint')).toBeVisible();
+  status = 200;
+  await page.getByRole('button', { name: 'Tekrar dene' }).click();
+  await expect(page.locator('.is-building')).toBeVisible();
+  go();
+  await yes(page);
+  await expect(page.locator('.is-building')).toHaveCount(0);
+  await expect(items(page)).toHaveCount(1);
+});
+
+test('arkaplan çizimi: dağ + yağmur, önizlemede ev eklenir, saklanır, yenileyince ve sonradan ekleyince korunur', async ({ page }) => {
+  await login(page, at('2026-12-23T14:00'), 'manzara');
+  const shapes = () => page.locator('#scene svg > *').count();
+  await say(page, 'arkaplanda dağlar olsun, yağmur yağsın');
+  await expect(page.locator('#status')).toContainText('Saklayayım mı?');
+  await expect(page.locator('.fx-yagmur i').first()).toBeAttached();
+  const n1 = await shapes();
+  await say(page, 'bir de ev ekle');
+  await expect.poll(shapes).toBeGreaterThan(n1);
+  await page.locator('#status .bar-yes').click();
+  const n2 = await shapes();
+  await page.reload();
+  expect(await shapes()).toBe(n2);
+  await say(page, 'arkaplanda kar yağsın');
+  await expect(page.locator('.fx-kar')).toBeAttached();
+  await page.locator('#status .bar-no').click(); // Hayır → eski çizim
+  await expect(page.locator('.fx-kar')).toHaveCount(0);
+  expect(await shapes()).toBe(n2);
+  // Çizim kutuların üstüne binmez, tıklamayı engellemez
+  await say(page, 'günde 8 bardak su');
+  await yes(page);
+  await page.getByRole('button', { name: 'Bugün artır' }).click();
+  await expect(card(page, 'Su takibi')).toContainText('1 / 8 bardak');
+  await say(page, 'arkaplanı otomatiğe al');
+  await page.locator('#status .bar-yes').click();
+  await expect(page.locator('#scene > *')).toHaveCount(0);
+});
+
+test('kutunun resmi: konusuna özgü, yazının üstüne binmez, kutu daralınca küçülür', async ({ page }) => {
+  await login(page, at('2026-12-23T14:00'), 'resim');
+  for (const t of ['tokyo saati', 'günde 8 bardak su', 'her gün bana bir bilgi öğret']) { await say(page, t); await yes(page); }
+  const art = (t) => card(page, t).locator('.card-art');
+  await expect(art('Su takibi')).toBeVisible();
+  const [a, b] = await Promise.all(['Tokyo saati', 'Su takibi'].map((t) => art(t).locator('svg').evaluate((e) => e.innerHTML)));
+  expect(a).not.toBe(b);
+  const overlap = (t, sel) => card(page, t).evaluate((c, s) => {
+    const r = c.querySelector('.card-art').getBoundingClientRect();
+    return Math.max(...[...c.querySelectorAll(s)].map((e) => e.getBoundingClientRect().bottom)) - r.top;
+  }, sel);
+  expect(await overlap('Su takibi', '.blk-progress')).toBeLessThanOrEqual(1);
+  // Cevap açılınca yazı uzar, resim kendini küçültür
+  await expect(art('Bugünün bilgisi')).toBeVisible();
+  const before = (await art('Bugünün bilgisi').boundingBox()).height;
+  await card(page, 'Bugünün bilgisi').getByRole('button', { name: 'Cevabı gör' }).click();
+  await expect.poll(async () => (await art('Bugünün bilgisi').boundingBox())?.height ?? 0).toBeLessThan(before);
+  expect(await overlap('Bugünün bilgisi', '.blk-daily')).toBeLessThanOrEqual(1);
 });

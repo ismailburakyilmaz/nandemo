@@ -43,8 +43,8 @@ await calm();
 await p.screenshot({ path: out('4-dolu-tuval') });
 await deck.locator('button[title="Kutuyu çevir: tarifi göster"]').click(); await calm();
 await p.screenshot({ path: out('6-kutunun-arkasi-tarif') });
-await p.fill('#intent', 'arkaplanı karadeniz gibi yap'); await p.press('#intent', 'Enter');
-await p.waitForSelector('.status.has-actions'); await p.waitForTimeout(800);
+await p.fill('#intent', 'arkaplanda dağlar olsun, önünde bir ev, yağmur yağsın'); await p.press('#intent', 'Enter');
+await p.waitForSelector('.status.has-actions'); await p.waitForTimeout(1600);
 await p.screenshot({ path: out('8-tuval-temasi') });
 await p.click('#status .bar-yes');
 for (let d = 23; d < 30; d++) {

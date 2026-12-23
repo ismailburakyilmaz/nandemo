@@ -27,7 +27,9 @@ const BLOCK_PX = {
 export function neededRows(tarif) {
   const gaps = 10 * (tarif.blocks.length - 1);
   const px = HEAD_PX + PAD_PX + gaps + tarif.blocks.reduce((s, b) => s + (BLOCK_PX[b.type]?.(b) ?? 40), 0);
-  return Math.ceil(px / ROW_PX);
+  // Son parça kutuyu boydan boya kaplıyorsa resme altta yer aç
+  const art = tarif.style?.art && ['progress', 'text', 'checklist'].includes(tarif.blocks.at(-1).type) ? 64 : 0;
+  return Math.ceil((px + art) / ROW_PX);
 }
 
 // Yeni bir tarif nesnesi döndürür; h en fazla 6

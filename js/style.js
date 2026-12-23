@@ -147,6 +147,10 @@ export function canvasTheme(items, nowMs, override = null) {
   if (override && !override.auto) {
     const t = tones(override.hue, override.mood);
     const dark = t.dark;
+    if (override.scene) {
+      // Çizilen manzarada zemin gökyüzüdür
+      return { background: `linear-gradient(${t.bg2}, ${t.bg} 60%, ${t.soft})`, dark, stage: 'ozel', label: 'Arkaplanı sen çizdirdin' };
+    }
     const pat = patternCss(override.pattern, dark ? 'oklch(1 0 0 / .14)' : 'oklch(0 0 0 / .07)');
     return {
       background: [pat, `radial-gradient(80% 70% at 15% 10%, ${t.bg2}, transparent 70%)`, `radial-gradient(70% 60% at 90% 90%, ${t.soft}, transparent 70%)`, t.bg].filter(Boolean).join(', '),

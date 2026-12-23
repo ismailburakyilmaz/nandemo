@@ -80,9 +80,17 @@ const DECOR = { kurabiye: 'kurabiye', cicek: 'çiçek', patlama: 'güneş patlam
 
 export const hueName = (h) => HUE_NAMES.find(([max]) => h < max)[1];
 
+// Dosyadaki kısa adlar → okunur Türkçe (yazılmayanlar zaten doğru: kedi, roket, valiz...)
+const FIGURE_NAMES = {
+  dag: 'dağ', fuji: 'Fuji Dağı', agac: 'ağaç', cam: 'çam', cicek: 'çiçek', kaktus: 'kaktüs', gunes: 'güneş', yildiz: 'yıldız', kopru: 'köprü', fener: 'deniz feneri', cadir: 'çadır',
+  ucak: 'uçak', kopek: 'köpek', kus: 'kuş', balik: 'balık', semsiye: 'şemsiye', kardanadam: 'kardan adam', lamba: 'kâğıt fener', torii: 'torii kapısı', top: 'futbol topu',
+  kutu: 'serbest çizim', daire: 'serbest çizim', cokgen: 'serbest çizim', cizgi: 'serbest çizim',
+};
+
 export function describeStyle(st) {
   const parts = [`${hueName(st.hue)} tonlu (${st.hue}°)`, MOOD[st.mood], SURFACE[st.surface] + ' yüzey', SHAPE[st.shape] + ' şekli', FONT[st.font]];
-  if (st.decor && st.decor !== 'yok') parts.push(`köşede ${DECOR[st.decor]} süsü`);
+  if (st.art?.length) parts.push(`resminde ${[...new Set(st.art.map((i) => FIGURE_NAMES[i.k] ?? i.k))].join(', ')}`);
+  else if (st.decor && st.decor !== 'yok') parts.push(`köşede ${DECOR[st.decor]} süsü`);
   if (st.stickers?.length) parts.push(`çıkartmalar ${st.stickers.join(' ')}`);
   return `Görünüm: ${parts.join(', ')}`;
 }

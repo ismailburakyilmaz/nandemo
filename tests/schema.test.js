@@ -72,3 +72,61 @@ test('çıkartma yalnızca emoji olabilir', () => {
   assert.equal(validateTarif(t(['🐈', '🐈', '🐈', '🐈', '🐈', '🐈'])).ok, false);
   assert.equal(validateTarif(t(['<img>'])).ok, false);
 });
+
+import { cleanScene, itemShapes, FIGURES, FREE, SCENE_LIMITS } from '../js/scene.js';
+import { validateTheme as vTheme } from '../js/schema.js';
+test('çizilen arkaplan: bilinen iyi geçer, sayı dışında bir şey giremez', () => {
+  const th = (scene) => ({ hue: 250, mood: 'koyu', pattern: 'yok', scene });
+  const good = { effects: ['yagmur'], items: [{ k: 'dag', x: 0, y: 20, w: 80, h: 60 }, { k: 'cokgen', pts: [[10, 70], [50, 70], [40, 80]], hue: 20, l: 40 }, { k: 'cizgi', pts: [[1, 1], [9, 9]], t: 1 }] };
+  assert.equal(vTheme(th(good)).ok, true);
+  for (const bad of [
+    { items: [{ k: 'ejderha', x: 0, y: 0, w: 5, h: 5 }] },
+    { items: [{ k: 'dag', x: '0"><script>', y: 0, w: 5, h: 5 }] },
+    { items: [{ k: 'dag', x: 0, y: 0, w: 5, h: 5, onclick: 'x' }] },
+    { items: [{ k: 'cokgen', pts: [[1, 2], ['url(#a)', 3], [4, 5]] }] },
+    { effects: ['patlat'] }, { svg: '<svg/>' },
+    { items: Array(SCENE_LIMITS.items + 1).fill({ k: 'dag', x: 0, y: 0, w: 5, h: 5 }) },
+  ]) assert.equal(vTheme(th(bad)).ok, false, JSON.stringify(bad).slice(0, 80));
+});
+test('çizilen arkaplan: tek bozuk parça resmi düşürmez, onarılan sahne geçerlidir', () => {
+  const sc = cleanScene({ effects: 'kar', not: 'x', items: [{ k: 'dag', x: -500, y: 20, w: '80', h: 60, hue: 400, renk: 'mavi' }, { k: 'uçan balon' }, null, { k: 'ev', x: 1, y: 2, w: 3 }] });
+  assert.deepEqual(sc, { effects: ['kar'], items: [{ k: 'dag', x: -80, y: 20, w: 80, h: 60, hue: 40 }] });
+  assert.equal(vTheme({ hue: 1, mood: 'koyu', pattern: 'yok', scene: sc }).ok, true);
+  assert.equal(cleanScene({ items: [{ k: '?' }] }), null);
+});
+test('çizilen arkaplan: her parça çizilebilir ve aynı girdi aynı resmi verir', () => {
+  for (const k of [...FIGURES, ...FREE]) {
+    const it = ['cokgen', 'cizgi'].includes(k) ? { k, pts: [[0, 0], [10, 0], [5, 8]] } : { k, x: 10, y: 20, w: 30, h: 25 };
+    const a = itemShapes(it);
+    assert.ok(a.length > 0, k);
+    assert.deepEqual(a, itemShapes(it));
+    assert.doesNotMatch(JSON.stringify(a), /NaN|undefined|null/, k);
+  }
+});
+
+import { settle } from '../js/scene.js';
+test('çizilen arkaplan: havada kalan ev tepeye iner, yere basan ve tepesi olmayan yerinde kalır', () => {
+  const hills = [{ k: 'tepe', x: -40, y: 66, w: 150, h: 40 }, { k: 'tepe', x: 50, y: 70, w: 160, h: 40 }];
+  const house = { k: 'ev', x: 86, y: 40, w: 22, h: 22 };
+  const [, , down] = settle([...hills, house]);
+  assert.ok(down.y > 40 && down.y + 22 > 74 && down.y + 22 < 88, String(down.y));
+  const front = { ...house, y: 66 };
+  assert.equal(settle([...hills, front])[2], front);
+  assert.equal(settle([house])[0], house);
+});
+
+import { cleanArt } from '../js/scene.js';
+test('kutunun resmi: geçerli figürler geçer, bozuklar atılır, metin/kod giremez', () => {
+  const t = (art) => ({ title: 'X', w: 3, h: 2, style: { art }, blocks: [{ type: 'text', text: 'a' }] });
+  assert.equal(validateTarif(t([{ k: 'torii', x: 10, y: 10, w: 60, h: 80 }])).ok, true);
+  for (const bad of [[], [{ k: 'torii', x: 1, y: 1 }], [{ k: 'x', x: 1, y: 1, w: 1, h: 1 }], '<svg>', Array(13).fill({ k: 'kedi', x: 0, y: 0, w: 9, h: 9 })]) assert.equal(validateTarif(t(bad)).ok, false);
+  assert.deepEqual(cleanArt([{ k: 'kedi', x: '5', y: 0, w: 50, h: 50, not: 1 }, { k: 'ejderha' }]), [{ k: 'kedi', x: 5, y: 0, w: 50, h: 50 }]);
+  assert.equal(cleanArt('abc'), null);
+});
+test('figür kütüphanesi: yanlış oran verilse de figür ezilmez, yere basan figür kutunun tabanına oturur', () => {
+  for (const [w, h] of [[80, 20], [20, 80]]) {
+    const top = itemShapes({ k: 'top', x: 0, y: 0, w, h })[0].c;
+    assert.equal(top[2], top[3]); // top hep yuvarlak
+    assert.equal(top[1] + top[3], h);
+  }
+});

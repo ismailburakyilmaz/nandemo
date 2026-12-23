@@ -6,6 +6,7 @@
 // Bu dosya tarayıcıda ÇALIŞMAZ; API anahtarı sadece sunucuda durur.
 // =============================================================
 
+import { cleanScene, cleanArt } from './scene.js';
 import { SYSTEM_PROMPT, buildUserMessage } from './prompt.js';
 import { validateEnvelope, normalizeIntent, LIMITS } from './schema.js';
 
@@ -17,9 +18,10 @@ const LITE_2 = 'gemini-3.1-flash-lite';
 
 // Adım: { model, thinking?, plain?, weak?, delayMs?, timeoutMs?, hedgeMs? }
 //  plain: model JSON modunu desteklemeyebilir (Gemma); istemle yetinilir
+//  hedgeMs: cevap gelmezse sıradakini kaç ms sonra yanına başlatalım (0 = birlikte)
 //  weak:  bilgi destesini bu model yazdıysa kartlar bir kez daha denetlenir
 const everyday = (primary) => [
-  { model: primary },
+  { model: primary, hedgeMs: 0 }, // iki hızlı model aynı anda başlar, ilk cevap kazanır
   { model: LITE_2 },
   { model: 'gemma-4-26b-a4b-it', plain: true, timeoutMs: 20000 },
   { model: 'gemini-3.6-flash', thinking: 'low' },
@@ -31,11 +33,11 @@ const everyday = (primary) => [
 // Bilgi destesi (daily): canlı denemede Lite, kelime kökenlerinde yanlış cevap yazdı.
 // Deste haftada bir kurulduğu için güçlü modellerin düşük günlük kotası yetiyor.
 const knowledge = (primary) => [
-  { model: 'gemini-4-hydrogen', thinking: 'low', timeoutMs: 25000, hedgeMs: 8000 },
-  { model: 'gemini-3.8-flash', thinking: 'low', timeoutMs: 25000, hedgeMs: 8000 },
-  { model: 'gemini-3.6-flash', thinking: 'low', timeoutMs: 25000, hedgeMs: 8000 },
-  { model: primary, thinking: 'high', timeoutMs: 25000, weak: true },
-  { model: LITE_2, weak: true },
+  { model: 'gemini-4-hydrogen', thinking: 'low', timeoutMs: 25000, hedgeMs: 0 },
+  { model: 'gemini-3.8-flash', thinking: 'low', timeoutMs: 25000, hedgeMs: 5000 },
+  { model: LITE_2, weak: true, hedgeMs: 0 },
+  { model: primary, thinking: 'low', weak: true },
+  { model: 'gemini-3.6-flash', thinking: 'low', timeoutMs: 25000 },
   { model: 'gemma-4-31b-it', plain: true, timeoutMs: 25000, weak: true },
   { model: primary, delayMs: 2000, weak: true },
 ];
@@ -115,12 +117,19 @@ async function callModel({ apiKey, model, system, user, thinking, plain, timeout
   }
 }
 
-export async function askGemini({ model = DEFAULT_MODEL, intent, today, timezone, widget, canvas, ...rest }) {
+export async function askGemini({ model = DEFAULT_MODEL, intent, today, timezone, widget, canvas, theme, ...rest }) {
   const { text, usage } = await callModel({
     ...rest, model, system: SYSTEM_PROMPT,
-    user: buildUserMessage({ intent: normalizeIntent(intent), today, timezone, widget, canvas }),
+    user: buildUserMessage({ intent: normalizeIntent(intent), today, timezone, widget, canvas, theme }),
   });
   const env = extractJson(text);
+  // Çizimde tek bozuk parça bütün resmi düşürmesin
+  if (env?.theme?.scene !== undefined) { const sc = cleanScene(env.theme.scene); if (sc) env.theme.scene = sc; else delete env.theme.scene; }
+
+  const st = env?.widget?.style;
+  if (st?.art !== undefined) { const art = cleanArt(st.art); if (art) st.art = art; else delete st.art; }
+  // Yazı ya da renk değişirken model resmi unutmasın
+  if (widget?.style?.art && st && !st.art && !/resim|resmi|çizim|çizgi|figür|süs|sade/.test(normalizeIntent(intent))) st.art = widget.style.art;
 
   // Mevcut kutu verildiyse her zaman "update" kabul ederiz.
   if (widget && env?.action === 'create') env.action = 'update';
@@ -192,17 +201,16 @@ En küçük şüphede at. Yanıtın yalnızca şu JSON olsun: {"keep":[tutulan k
 export async function auditDeck(widget, opts) {
   const deck = widget.blocks.find((b) => b.type === 'daily');
   const user = deck.cards.map((c, i) => `${i + 1}. Soru: ${c.q}\n   Cevap: ${c.a}`).join('\n');
-  let last;
-  // Denetçi de yoğun olabilir: ikinci bir modele sor
-  for (const step of [{ model: DEFAULT_MODEL, thinking: 'high' }, { model: LITE_2 }]) {
-    try {
-      const { text } = await callModel({ ...opts, ...step, system: AUDIT_PROMPT, user, timeoutMs: 9000 });
-      const { keep } = extractJson(text);
-      if (!Array.isArray(keep)) throw new LlmError('bad_output', 'Denetim okunamadı.');
-      return deck.cards.filter((_, i) => keep.includes(i + 1));
-    } catch (e) { last = e; }
-  }
-  throw last;
+  const ask = async (step) => {
+    const { text } = await callModel({ ...opts, ...step, system: AUDIT_PROMPT, user, timeoutMs: 8000 });
+    const { keep } = extractJson(text);
+    if (!Array.isArray(keep)) throw new LlmError('bad_output', 'Denetim okunamadı.');
+    return deck.cards.filter((_, i) => keep.includes(i + 1));
+  };
+  // Denetçi de yoğun olabilir: iki modele birden sor, ilk cevap yeter
+  try {
+    return await Promise.any([ask({ model: DEFAULT_MODEL, thinking: 'low' }), ask({ model: LITE_2 })]);
+  } catch (e) { throw e.errors[0]; }
 }
 
 // Sunucunun kullandığı tek kapı: tarif al, gerekiyorsa kartları denetle

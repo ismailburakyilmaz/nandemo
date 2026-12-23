@@ -15,7 +15,8 @@ import { fitHeight } from './layout.js';
 import { stampDaily } from './daily.js';
 import { rollCounters } from './period.js';
 import { LIMITS, normalizeIntent } from './schema.js';
-import { resolveStyle, cardVars, decorPath, canvasTheme } from './style.js';
+import { renderScene, renderArt } from './scene.js';
+import { tones, resolveStyle, cardVars, decorPath, canvasTheme } from './style.js';
 
 initClockFromUrl(location.search);
 
@@ -113,21 +114,25 @@ function persist() {
 
 // Tuval arkaplanı: kutulardan renk alarak gelişir (ya da kullanıcının seçtiği tema)
 let themePreview = null;
-let themeIntent = ''; // önizlenen arkaplanı doğuran istek (düzeltme istenirse üstüne eklenir)
+let sceneDrawn = null; // ekrandaki çizim (aynıysa yeniden çizme, yağmur baştan başlamasın)
+const BG_RE = /arka ?plan|tuval|sayfa|manzara/;
 function applyCanvasTheme() {
-  const th = canvasTheme(data.items, now(), themePreview ?? data.theme);
+  const active = themePreview ?? data.theme;
+  const th = canvasTheme(data.items, now(), active);
   const wrap = $('.canvas-wrap');
   wrap.style.background = th.background;
   wrap.classList.toggle('canvas-dark', th.dark);
   wrap.dataset.stage = String(th.stage);
   $('#theme-chip').textContent = `🎨 ${th.label}`;
+  const key = active?.scene ? JSON.stringify([active.scene, th.dark]) : null;
+  if (key !== sceneDrawn) { sceneDrawn = key; renderScene($('#scene'), active?.scene, th.dark); }
 }
 
 // Kutulara gönderilen kısa görünüm özeti (yeni kutu onların aynısı olmasın)
 function canvasSummary(exceptId) {
   return data.items.filter((it) => it.id !== exceptId).slice(0, 30).map((it) => {
     const st = resolveStyle(it.tarif);
-    return { title: it.tarif.title.slice(0, 40), hue: st.hue, surface: st.surface, shape: st.shape };
+    return { title: it.tarif.title.slice(0, 40), hue: st.hue, surface: st.surface, shape: st.shape, art: st.art ? [...new Set(st.art.map((i) => i.k))].slice(0, 6).join(',') : undefined };
   });
 }
 
@@ -138,7 +143,7 @@ function previewTheme(theme) {
     ['Evet', acceptTheme],
     ['Hayır', rejectTheme],
   ]);
-  $('#intent').placeholder = 'Ya da değiştir: “daha koyu olsun”';
+  $('#intent').placeholder = 'Ya da değiştir: “bir de ev ekle”';
 }
 
 function acceptTheme() {
@@ -166,6 +171,8 @@ function el(tag, cls, text) {
   return e;
 }
 
+const cardIsDark = (st) => tones(st.hue, st.mood).dark;
+
 function createCard(id) {
   const item = el('div', 'grid-stack-item');
   item.setAttribute('gs-id', id);
@@ -179,10 +186,32 @@ function createCard(id) {
   stickers.setAttribute('aria-hidden', 'true');
   bar.hidden = true;
   inner.append(front, back);
-  content.append(decor, stickers, inner, bar);
+  const art = el('div', 'card-art');
+  art.setAttribute('aria-hidden', 'true');
+  content.append(decor, art, stickers, inner, bar);
   item.append(content);
 
   let renderer = null;
+  // Resim yazının üstüne binmez: boyu, kutuda kalan boş yere göre ölçülür
+  const fitArt = () => {
+    const face = renderer?.el;
+    if (!face || !art.firstChild || item.classList.contains('flipped')) return;
+    const H = content.clientHeight - (content.classList.contains('is-preview') ? bar.offsetHeight || 58 : 0);
+    const W = content.clientWidth;
+    let top = face.offsetTop, beside = 0; // beside: yanında yer kalan parçalarda (saat, sayaç...) yazının bittiği yer
+    const left = content.getBoundingClientRect().left;
+    const textRight = (b) => { const g = document.createRange(); const w = document.createTreeWalker(b, NodeFilter.SHOW_TEXT); let x = 0; while (w.nextNode()) { g.selectNodeContents(w.currentNode); x = Math.max(x, g.getBoundingClientRect().right - left); } return x; };
+    for (const b of face.children) {
+      const end = face.offsetTop + b.offsetTop - face.children[0].offsetTop + b.offsetHeight;
+      if (/blk-(progress|checklist|text|daily|link|error)/.test(b.className)) { top = end; beside = 0; } else beside = Math.max(beside, textRight(b));
+    }
+    const room = beside ? Math.max(W - beside - 18, W * 0.24) : W * 0.7;
+    const size = Math.floor(Math.min(H - top - 8, room, 230));
+    art.hidden = size < 44;
+    art.style.width = art.style.height = `${size}px`;
+    art.style.bottom = `${content.clientHeight - H + 6}px`;
+  };
+  const sizes = new ResizeObserver(fitArt);
   const card = {
     id,
     el: item,
@@ -196,7 +225,10 @@ function createCard(id) {
       Object.entries(cardVars(st)).forEach(([k, v]) => content.style.setProperty(k, v));
       item.classList.toggle('clip-shape', st.shape === 'kesik' || st.shape === 'bilet');
       decor.replaceChildren();
-      if (st.decor === 'emoji') {
+      art.replaceChildren(...(st.art ? [renderArt(st.art, cardIsDark(st))] : []));
+      if (st.art) {
+        decor.className = 'card-decor'; // kutunun kendi resmi varken genel süse gerek yok
+      } else if (st.decor === 'emoji') {
         decor.className = 'card-decor decor-emoji';
         decor.textContent = tarif.emoji ?? '';
       } else if (decorPath(st.decor)) {
@@ -234,6 +266,8 @@ function createCard(id) {
       });
       renderer.el.inert = previewMode; // önizleme bakmak içindir, karar şeritte verilir
       front.replaceChildren(head, renderer.el);
+
+      if (st.art) { fitArt(); sizes.disconnect(); sizes.observe(content); sizes.observe(renderer.el); } else sizes.disconnect();
 
       // arka yüz: tarif (tersine mühendislik)
       card.renderBack(tarif);
@@ -392,8 +426,8 @@ function previewClosed() {
 function previewStatus(text, kind = 'info') {
   const chips = [
     ['🎨 Başka renk', () => tweakPreview((s) => ({ ...s, hue: (s.hue + 55) % 360 })), 'chip-btn'],
-    ['🐾 Çıkartma ekle', () => submit('konusuna uygun çıkartmalar ekle'), 'chip-btn'],
-    ['Sadeleştir', () => tweakPreview(({ stickers, ...s }) => ({ ...s, mood: 'sakin', surface: 'duz', decor: 'yok' })), 'chip-btn'],
+    ['🖼️ Başka resim', () => submit('resmini değiştir: konusuna uygun, tamamen farklı figürlerle yeni bir resim çiz'), 'chip-btn'],
+    ['Sadeleştir', () => tweakPreview(({ stickers, art, ...s }) => ({ ...s, mood: 'sakin', surface: 'duz', decor: 'yok' })), 'chip-btn'],
   ];
   if (preview.history.length) chips.push(['↩ Öncekine dön', () => { if (!busy) changePreview(preview.history.pop(), 'Önceki haline döndü.', false); }, 'chip-btn']);
   setStatus(text, kind, chips);
@@ -557,19 +591,24 @@ async function submit(raw, { forceTarget } = {}) {
   const it = targetId ? data.items.find((x) => x.id === targetId) : null;
   let intent = text;
   if (pendingClarify && !it) intent = `${pendingClarify.intent}\n(Soru: ${pendingClarify.question} Cevap: ${text})`;
-  else if (themePreview) intent = `${themeIntent.slice(0, 200)}\n(Arkaplan için düzeltme: ${text.slice(0, 250)})`;
+  else if (themePreview) intent = `arkaplanı şöyle değiştir: ${text.slice(0, 450)}`;
+  // Arkaplan değişiyorsa şu anki hali de gitsin: "bir de ev ekle" deyince dağlar yerinde kalsın
+  const aboutBg = !it && (themePreview || BG_RE.test(normalizeIntent(intent)));
+  const theme = aboutBg ? themePreview ?? data.theme : null;
 
   setBusy(true);
-  setStatus(themePreview ? 'Arkaplan değişiyor…' : it ? 'Kutu düzenleniyor…' : 'Kutu kuruluyor…', 'loading');
+  setStatus(aboutBg ? 'Arkaplan çiziliyor…' : it ? 'Kutu düzenleniyor…' : 'Kutu kuruluyor…', 'loading');
   const themeBefore = themePreview;
+  if (!it && !aboutBg) showBuilding();
   let env;
   try {
-    env = await askForBox({ intent, widget: it ? withRealSize(it) : undefined, canvas: canvasSummary(it?.id) });
+    env = await askForBox({ intent, widget: it ? withRealSize(it) : undefined, canvas: canvasSummary(it?.id), theme: theme && !theme.auto ? theme : undefined });
   } catch (e) {
     if (themeBefore) previewTheme(themeBefore); // karar düğmeleri kaybolmasın
     if (themeBefore) toast(errorText(e)); else setStatus(errorText(e), 'error', [['↻ Tekrar dene', () => submit(raw, { forceTarget }), 'chip-btn']]);
     return;
   } finally {
+    hideBuilding();
     setBusy(false);
   }
   if (themeBefore && env.action !== 'theme') { // arkaplan kararı verilmeden kutuya geçilmez
@@ -592,7 +631,6 @@ async function submit(raw, { forceTarget } = {}) {
       break;
     case 'theme':
       pendingClarify = null;
-      themeIntent = intent;
       previewTheme(env.theme);
       break;
     case 'update':
@@ -642,6 +680,27 @@ async function refinePreview(text) {
   } finally {
     setBusy(false);
   }
+}
+
+// Kutu gelene kadar tuvalde yeri belli olsun: parlayan bir iskelet
+let building = null;
+function showBuilding() {
+  const item = el('div', 'grid-stack-item is-building');
+  const content = el('div', 'grid-stack-item-content card building');
+  content.append(...['w40', 'w80', 'w60'].map((w) => el('i', `bone ${w}`)));
+  item.append(content);
+  grid.makeWidget(item, { w: 4, h: 3, autoPosition: true, noMove: true, noResize: true, id: 'preview-building' });
+  building = item;
+  updateEmptyHint();
+  item.style.scrollMarginBottom = `${$('.composer-wrap').offsetHeight + 32}px`;
+  item.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+function hideBuilding() {
+  if (!building) return;
+  grid.removeWidget(building, true, false);
+  building = null;
+  updateEmptyHint();
 }
 
 let slowTimer = null;
@@ -719,7 +778,7 @@ function tickAll() {
 // YARDIMCILAR
 // =============================================================
 function updateEmptyHint() {
-  $('#empty-hint').hidden = data.items.length > 0 || !!preview;
+  $('#empty-hint').hidden = data.items.length > 0 || !!preview || !!building;
 }
 
 function toast(text, actionLabel, onAction) {

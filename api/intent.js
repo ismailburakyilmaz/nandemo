@@ -7,7 +7,7 @@
 // =============================================================
 
 import { answerIntent, LlmError, modelsFor } from '../js/gemini.js';
-import { validateTarif, isValidTimeZone } from '../js/schema.js';
+import { validateTarif, validateTheme, isValidTimeZone } from '../js/schema.js';
 import { SURFACES, SHAPES } from '../js/style.js';
 import { PROMPT_VERSION } from '../js/prompt.js';
 
@@ -25,7 +25,7 @@ export default async function handler(req, res) {
   const body = typeof req.body === 'string' ? safeParse(req.body) : req.body;
   if (!body || typeof body !== 'object') return fail(res, 400, 'input', 'Geçersiz istek gövdesi.');
 
-  const { intent, today, timezone, widget, canvas } = body;
+  const { intent, today, timezone, widget, canvas, theme } = body;
   if (typeof intent !== 'string' || !intent.trim() || intent.length > 500) {
     return fail(res, 400, 'input', 'İstek 1-500 karakter arası olmalı.');
   }
@@ -36,6 +36,7 @@ export default async function handler(req, res) {
   }
 
   if (canvas !== undefined && !validCanvas(canvas)) return fail(res, 400, 'input', 'Tuval özeti bozuk.');
+  if (theme !== undefined && !validateTheme(theme).ok) return fail(res, 400, 'input', 'Arkaplan bilgisi bozuk.');
 
   const models = modelsFor(intent, process.env.GEMINI_MODEL || undefined, widget);
   try {
@@ -47,6 +48,7 @@ export default async function handler(req, res) {
       timezone,
       widget: widget || undefined,
       canvas,
+      theme,
     });
     res.setHeader('cache-control', 'no-store');
     return res.status(200).json({ ...envelope, meta: { model, prompt: PROMPT_VERSION, usage, tried, audited } });
@@ -63,7 +65,8 @@ export default async function handler(req, res) {
 // Tuvaldeki kutuların kısa görünüm özeti: [{ title, hue, surface, shape }]
 function validCanvas(c) {
   return Array.isArray(c) && c.length <= 30 && c.every((x) => x && typeof x.title === 'string' && x.title.length <= 40 &&
-    Number.isInteger(x.hue) && x.hue >= 0 && x.hue <= 359 && SURFACES.includes(x.surface) && SHAPES.includes(x.shape));
+    Number.isInteger(x.hue) && x.hue >= 0 && x.hue <= 359 && SURFACES.includes(x.surface) && SHAPES.includes(x.shape) &&
+    (x.art === undefined || (typeof x.art === 'string' && /^[a-z,]{1,120}$/.test(x.art))));
 }
 
 function safeParse(s) {

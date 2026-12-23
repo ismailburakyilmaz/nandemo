@@ -268,8 +268,8 @@ button { font: inherit; cursor: pointer; }
 .card-bar.bar-preview {
   background: var(--ink); color: var(--bg); border-top: 0; padding: 10px 12px; gap: 8px; box-shadow: none;
 }
-.bar-preview .bar-text { flex: 1 1 110px; font-size: 16px; font-weight: 700; letter-spacing: -.01em; }
-.bar-preview .bar-yes, .bar-preview .bar-no { min-height: 38px; padding: 6px 18px; font-size: 15px; font-weight: 700; border-radius: 10px; }
+.bar-preview .bar-text { flex: 1 1 100px; font-size: 15px; font-weight: 700; letter-spacing: -.01em; }
+.bar-preview .bar-yes, .bar-preview .bar-no { min-height: 38px; padding: 6px 14px; font-size: 15px; font-weight: 700; border-radius: 10px; }
 .bar-preview .bar-yes { background: var(--bg); color: var(--ink); border-color: var(--bg); }
 .bar-preview .bar-no { background: transparent; color: var(--bg); border-color: color-mix(in oklch, var(--bg) 55%, transparent); }
 .bar-preview button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
@@ -309,3 +309,41 @@ button { font: inherit; cursor: pointer; }
   .chip-btn { padding: 6px 10px; font-size: 13px; }
 }
 .back-by { margin: 6px 0; font-size: 12px; color: var(--muted); }
+
+/* ---------- kutu kurulurken iskelet ---------- */
+.building { border: 2px dashed var(--line, #cfcabd); background: color-mix(in oklch, #fff 55%, transparent); box-shadow: none; padding: 20px 18px; gap: 14px; }
+.bone { display: block; height: 16px; border-radius: 8px; background: linear-gradient(90deg, #0001 25%, #00000026 50%, #0001 75%) 0 0 / 300% 100%; animation: bone 1.3s linear infinite; }
+.bone.w40 { width: 40%; } .bone.w80 { width: 80%; height: 26px; } .bone.w60 { width: 60%; }
+.canvas-dark .building { background: #ffffff1f; }
+.canvas-dark .bone { background-image: linear-gradient(90deg, #ffffff1a 25%, #ffffff59 50%, #ffffff1a 75%); }
+@keyframes bone { from { background-position: 100% 0; } to { background-position: -50% 0; } }
+@media (prefers-reduced-motion: reduce) { .bone { animation: none; } }
+
+/* ---------- çizilen arkaplan (scene.js) ---------- */
+.scene { position: fixed; inset: 50px 0 0; overflow: hidden; pointer-events: none; z-index: 0; }
+.scene:empty { display: none; }
+.scene svg { position: absolute; bottom: 0; left: 50%; width: max(100%, 95vh); transform: translateX(-50%); display: block; }
+.canvas-wrap > .grid-stack, .canvas-wrap > .empty-hint { z-index: 1; }
+.canvas-wrap > .grid-stack { position: relative; }
+.fx { position: absolute; inset: 0; }
+.fx i { position: absolute; top: 0; display: block; animation: linear infinite var(--d); }
+.fx-yagmur i { width: 1.6px; height: calc(46px * var(--z)); background: linear-gradient(transparent, oklch(0.88 0.04 240 / .75)); transform-origin: top; animation-name: rain; animation-duration: calc(1.15s / var(--z)); }
+.fx-kar i { width: calc(8px * var(--z)); aspect-ratio: 1; border-radius: 50%; background: #fff; opacity: .9; box-shadow: 0 0 3px #0002; animation-name: snow; animation-duration: calc(11s / var(--z)); }
+.fx-yildiz i { top: calc(var(--y) * .6); width: calc(3px * var(--z)); aspect-ratio: 1; border-radius: 50%; background: oklch(0.97 0.05 95); animation-name: twinkle; animation-duration: calc(4s * var(--z)); }
+.fx-yaprak i { width: calc(17px * var(--z)); height: calc(11px * var(--z)); border-radius: 0 100% 0 100%; background: oklch(0.65 0.16 calc(40 + 40 * var(--z))); animation-name: leaf; animation-duration: calc(12s / var(--z)); }
+.fx-kabarcik i { width: calc(20px * var(--z)); aspect-ratio: 1; border-radius: 50%; border: 1.5px solid #ffffffb0; background: #ffffff26; animation-name: bubble; animation-duration: calc(11s / var(--z)); }
+.fx-atesbocegi i { top: calc(35% + var(--y) * .55); width: 5px; aspect-ratio: 1; border-radius: 50%; background: oklch(0.92 0.17 100); box-shadow: 0 0 10px 3px oklch(0.88 0.17 100 / .7); animation-name: firefly; animation-duration: calc(7s * var(--z)); }
+@keyframes rain { from { transform: translate(0, -12vh) rotate(8deg); } to { transform: translate(-14vh, 104vh) rotate(8deg); } }
+@keyframes snow { from { transform: translate(0, -4vh); } 50% { transform: translate(28px, 50vh); } to { transform: translate(0, 104vh); } }
+@keyframes twinkle { 0%, 100% { opacity: .95; } 50% { opacity: .2; } }
+@keyframes leaf { from { transform: translate(0, -5vh) rotate(0); } to { transform: translate(-22vw, 105vh) rotate(560deg); } }
+@keyframes bubble { from { transform: translate(0, 104vh); } 50% { transform: translate(24px, 50vh); } to { transform: translate(0, -8vh); } }
+@keyframes firefly { 0%, 100% { opacity: 0; transform: translate(0, 0); } 50% { opacity: 1; transform: translate(34px, -40px); } }
+@media (prefers-reduced-motion: reduce) { .fx i { animation: none; top: var(--y); } }
+
+/* ---------- kutunun resmi ---------- */
+.card-art { position: absolute; right: 8px; bottom: 6px; z-index: 0; pointer-events: none; }
+.card-art:empty { display: none; }
+.card-art svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.flipped .card-art { display: none; }
+.shape-hap .card-art, .shape-yaprak .card-art, .shape-bilet .card-art { right: 18px; }

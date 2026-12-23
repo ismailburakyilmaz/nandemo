@@ -7,9 +7,10 @@
 // testlerde aynen kullanılır. Böylece "doğru tarif" tanımı tek yerde.
 // =============================================================
 
+import { sceneErrors, artErrors } from './scene.js';
 import { MOODS, SURFACES, SHAPES, FONTS, DECORS, PATTERNS } from './style.js';
 
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 6;
 
 // Yapı taşları: kullanıcı bunları hiç görmez, LLM bunlarla kutu kurar.
 export const BLOCK_TYPES = [
@@ -192,9 +193,10 @@ export const isSticker = (s) => typeof s === 'string' && s.length <= 16 && /^[\p
 
 function validateStyle(st, errors) {
   if (!isObj(st)) return errors.push('style: nesne olmalı');
-  const extra = extraKeys(st, ['hue', 'stickers', ...Object.keys(STYLE_ENUMS)]);
+  const extra = extraKeys(st, ['hue', 'stickers', 'art', ...Object.keys(STYLE_ENUMS)]);
   if (extra.length) errors.push(`style: izin verilmeyen alan(lar): ${extra.join(', ')}`);
   if (st.hue !== undefined && (!isInt(st.hue) || st.hue < 0 || st.hue > 359)) errors.push('style.hue: 0-359 arası tam sayı');
+  if (st.art !== undefined) errors.push(...artErrors(st.art).map((e) => `style.${e}`));
   if (st.stickers !== undefined && !(Array.isArray(st.stickers) && st.stickers.length <= LIMITS.stickersMax && st.stickers.every(isSticker))) {
     errors.push(`style.stickers: en çok ${LIMITS.stickersMax} emoji`);
   }
@@ -203,18 +205,19 @@ function validateStyle(st, errors) {
   }
 }
 
-// Tuval teması: { hue, mood, pattern } ya da { auto: true }
+// Tuval teması: { hue, mood, pattern, scene? } ya da { auto: true }
 export function validateTheme(th) {
   const errors = [];
   if (!isObj(th)) return { ok: false, errors: ['theme: nesne olmalı'] };
   if (th.auto === true) {
     if (Object.keys(th).length !== 1) errors.push('theme: auto ile başka alan verilmez');
   } else {
-    const extra = extraKeys(th, ['hue', 'mood', 'pattern']);
+    const extra = extraKeys(th, ['hue', 'mood', 'pattern', 'scene']);
     if (extra.length) errors.push(`theme: izin verilmeyen alan(lar): ${extra.join(', ')}`);
     if (!isInt(th.hue) || th.hue < 0 || th.hue > 359) errors.push('theme.hue: 0-359 arası tam sayı');
     if (!MOODS.includes(th.mood)) errors.push(`theme.mood: ${MOODS.join(', ')}`);
     if (!PATTERNS.includes(th.pattern)) errors.push(`theme.pattern: ${PATTERNS.join(', ')}`);
+    if (th.scene !== undefined) errors.push(...sceneErrors(th.scene).map((e) => `theme.${e}`));
   }
   return errors.length ? { ok: false, errors } : { ok: true };
 }

@@ -220,7 +220,7 @@ test('Görünüm: her kutu kendi kişiliğini taşır, tuval kutulardan renk al�
   await card(page, 'Su takibi').locator('button[title="Bu kutuyu iyileştir"]').click();
   await say(page, 'daha eğlenceli yap');
   await page.click('.bar-yes');
-  await expect(card(page, 'Su takibi').locator('.card-decor')).toHaveClass(/decor-cicek/);
+  await expect(water).toHaveClass(/mood-canli/);
   await expect(card(page, 'Su takibi')).toContainText('0 / 8 bardak'); // işlev korunur
 
   // Tuvalin arkaplanı: önizle → Evet → yenilemeden sonra da kalır

@@ -373,3 +373,16 @@ test('kart denetimi: ilk denetçi yoğunsa ikincisine sorulur', async () => {
   const r = await answerIntent({ ...base, models: [{ model: 'm', weak: true }], fetchImpl: async () => replies.shift() });
   assert.equal(r.envelope.widget.blocks[0].cards.length, 4);
 });
+
+test('hız: iki hafif model birlikte başlar; biri yoğunsa öbürünün cevabı beklemeden gelir', async () => {
+  const started = [];
+  const t0 = performance.now();
+  const r = await askWithFallback({ ...base, models: modelsFor('samsun hava durumu'), fetchImpl: async (u) => {
+    started.push([modelOf(u), performance.now() - t0]);
+    if (modelOf(u) === DEFAULT_MODEL) { await new Promise((x) => { setTimeout(x, 800); }); return fail(503); } // geç gelen "yoğunum"
+    return ok(boxJson);
+  } });
+  assert.equal(started.length, 2);
+  assert.notEqual(r.model, DEFAULT_MODEL);
+  assert.ok(performance.now() - t0 < 500);
+});

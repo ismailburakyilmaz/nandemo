@@ -49,11 +49,12 @@ Minecraft'ta birkaç blok türüyle sonsuz yapı kurulur. Burada da öyle: *“a
 - **🗝️ Her gün bana bir şey öğret:** *“Her gün bana bir kelimenin nereden geldiğini öğret”* deyince yapay zekâ 7 kartlık bir deste yazar, her gün biri açılır. Önce soru görünür, cevap dokununca gelir (hatırlamaya çalışmak, tekrar okumaktan daha kalıcı öğretir: [testing effect](https://pmc.ncbi.nlm.nih.gov/articles/PMC10409703)). “Biliyordum / Yeni öğrendim” işaretleri saklanır; deste bitince tuval, bu işaretlere göre daha zor ya da daha kolay bir deste önerir. Derste anlatılan *The Primer* fikrinin en doğrudan karşılığı bu kutu. Cevabı yapay zekâ yazdığı için her kartta **Doğrula ↗** bağlantısı var.
 - **📅 Takvimi bilen sayaçlar:** “günde 8 bardak” her gün, “haftada 2 arama” her pazartesi kendiliğinden sıfırlanır.
 
-- **🎨 Her kutunun kendi kişiliği:** Yapay zekâ kutuya sadece işlev değil, görünüm de seçer: renk tonu, ruh hali (sakin/canlı/pastel/koyu), yüzey (dalgalı, defter kâğıdı, ızgara, buzlu cam…), kenar şekli (hap, bilet, kesik köşe, yaprak…), yazı tipi ve köşe süsü. İstersen konuna uygun çıkartmalar da serpiştirir. Su takibi dalgalı ve hap şeklinde, sınav geri sayımı çizgili bir bilet, Tokyo saati koyu ve daktilo yazılı olur. Yeni kutu tuvaldeki kutuların aynısı olmasın diye yapay zekâya tuvalin kısa bir özeti de gider. “Daha eğlenceli yap” ya da “sade yap” deyince sadece görünüm değişir, işlev korunur.
+- **🎨 Her kutunun kendi kişiliği:** Yapay zekâ kutuya sadece işlev değil, görünüm de seçer: renk tonu, ruh hali (sakin/canlı/pastel/koyu), yüzey (dalgalı, defter kâğıdı, ızgara, buzlu cam…), kenar şekli (hap, bilet, kesik köşe, yaprak…), yazı tipi. Ayrıca her kutuya konusunun resmini çizer: Tokyo saatinde Fuji ve torii, yolculukta uçak ve valiz. Resmin boyu kutuda kalan boş yere göre ölçülür, yazının üstüne binmez. Su takibi dalgalı ve hap şeklinde, sınav geri sayımı çizgili bir bilet, Tokyo saati koyu ve daktilo yazılı olur. Yeni kutu tuvaldeki kutuların aynısı olmasın diye yapay zekâya tuvalin kısa bir özeti de gider. “Daha eğlenceli yap” ya da “sade yap” deyince sadece görünüm değişir, işlev korunur.
 - **🌗 Kullanıcıyla gelişen tuval:** Arkaplan, Material You'nun duvar kâğıdından renk çıkarması gibi kullanıcının kutularından renk alır. Boşken sade bir kâğıt; ilk kutuyla hafif bir ışık; 2-3 kutuda baskın renklerden bir karışım; 4+ kutuda desen ekler. Akşam 20:00'den sonra aynı renkler koyu tona geçer. Kullanıcı “tuvali gece gökyüzü gibi yap” derse kendi arkaplanını seçer, “arkaplanı otomatiğe al” deyince yine kutulardan türetilir.
 
 - **Kutunun arkası (tarifi göster):** Her kutu ⟲ ile çevrilir. Arkasında, yapay zekânın onu hangi yapı taşlarıyla kurduğu insan diliyle ve ham JSON olarak yazar. Bu sayede kara kutu yok. Kullanıcıya gösterilen bu tarif, testlerin kontrol ettiği nesnenin ta kendisi.
 - **💡 Olgunlaşma önerileri:** Tuval sadece söyleneni yapmaz. Geri sayım bitince, liste tamamlanınca ya da sayaç hedefe ulaşınca bir sonraki adımı kendisi önerir. Kullanıcı yine Evet/Hayır der, reddedilen öneri bir daha gelmez.
+- **⛰️ Arkaplanı yapay zekâ çizer:** “Arkaplanda dağlar olsun, önünde bir ev, yağmur yağsın” deyince yapay zekâ 160×90'lık bir kâğıda neyi, nereye, hangi boyda ve renkte koyacağını yazar (`js/scene.js`). Kütüphanede 48 figür var (`js/figures.js`: torii, cami, köprü, uçak, kedi, roket…); listede olmayanları çokgen, daire ve çizgilerle kendisi kurar. Kutuların resimleri de aynı dille çizilir. Sadece sayı yazabildiği için sayfaya kod giremez. Havada kalan evi zemine kod indirir. “Bir de ev ekle” deyince mevcut çizim korunur.
 - **❓ Netleştirme (FDE gibi):** Niyet eksikse (*“yola çıkmama kaç gün var”* ama tarih yok) körlemesine kutu uydurmaz, tek bir soru sorar.
 
 <p align="center"><img src="docs/screenshots/2-onizleme-saklayayim-mi.png" width="32%" alt="Önizleme"> <img src="docs/screenshots/6-kutunun-arkasi-tarif.png" width="32%" alt="Kutunun arkası"> <img src="docs/screenshots/7-olgunlasma-onerisi.png" width="32%" alt="Olgunlaşma önerisi"></p>
@@ -101,13 +102,15 @@ flowchart LR
 | `js/llm.js` | Tarayıcı → `/api/intent`, önbellek, kullanıcıya dönük hata mesajları |
 | `js/render.js` | Tarifi DOM'a çizen hazır yapı taşları |
 | `js/app.js` | Giriş, tuval, önizleme/onay, düzenle/sil, kalıcılık |
+| `js/figures.js` | 48 figürlük çizim kütüphanesi (oranı korunan, rengi değişebilen SVG parçaları) |
+| `js/scene.js` | Yapay zekânın çizdiği arkaplan: parça doğrulama, onarma, SVG'ye çevirme, yağmur/kar/yıldız efektleri |
 | `js/style.js` | Görünüm dili: tondan renk ailesi, yüzeyler, şekiller, süsler, kullanıcıyla gelişen tuval teması |
 | `js/daily.js` · `js/period.js` | Günlük kart destesi · günlük/haftalık sıfırlanan sayaçlar |
 | `js/maturity.js` · `js/describe.js` · `js/layout.js` | Olgunlaşma kuralları · kutunun arkası · içeriğe göre boy |
 | `js/clock.js` | Tek “şu an” kaynağı (`?now=` ile sabitlenebilir) |
 | `js/mock-llm.js` | Deneme modu: anahtarsız ve deterministik kurallı taklit |
 
-**Teknolojiler:** Düz JavaScript (ES modülleri, derleme adımı yok) · gridstack.js 14 (repoya dahil, CDN'e bağımlı değil) · Google Gemini API (`gemini-3.5-flash-lite`; dolu ya da yavaşsa sıradaki modeller devreye girer; bilgi destelerinde önce `gemini-4-hydrogen` ve `gemini-3.8-flash`; hepsi ücretsiz katman) · Vercel · Open-Meteo, yedeği MET Norway (anahtarsız hava durumu) · Node test runner · Playwright
+**Teknolojiler:** Düz JavaScript (ES modülleri, derleme adımı yok) · gridstack.js 14 (repoya dahil, CDN'e bağımlı değil) · Google Gemini API (`gemini-3.5-flash-lite`; `gemini-3.1-flash-lite` ile aynı anda sorulur, ilk geçerli cevap kullanılır; ikisi de doluysa sıradaki modeller devreye girer; bilgi destelerinde önce `gemini-4-hydrogen` ve `gemini-3.8-flash`; hepsi ücretsiz katman) · Vercel · Open-Meteo, yedeği MET Norway (anahtarsız hava durumu) · Node test runner · Playwright
 
 ## Güvenlik
 
@@ -138,10 +141,10 @@ npm run dev                 # http://localhost:3000  (anahtarsız: /?mock=1)
 | 2. Metamorfik | “İstanbul hava durumu” = “İSTANBUL HAVA DURUMU” = “  istanbul   hava durumu!!!” aynı girdiye dönüşmeli. Türkçe İ→i, I→ı tuzağı dahil. Anlam değiştiren fark (8 → 6 bardak) korunmalı | `npm test` | ✅ |
 | 2. Snapshot | Kutunun arkasındaki açıklama metni | `npm test` | ✅ |
 | 2. Örtük kahin | Kutu içeriği taşmasın (`fitHeight`), sayfa çökmesin | `npm test` · e2e | ✅ |
-| 3. Uçtan uca + görsel regresyon | Demo adımlarının hepsi otomatik (giriş, 4+ kutu, Hayır, netleştirme, önizlemeyi değiştirme, iyileştir, çevir, taşı, boyutlandır, sil, yenile, öneri, görünüm değiştirme, tuval teması, 4 tür API hatası, bozuk kayıt) + boş/dolu tuval `toHaveScreenshot` | `npm run test:e2e` | ✅ 15/15 |
+| 3. Uçtan uca + görsel regresyon | Demo adımlarının hepsi otomatik (giriş, 4+ kutu, Hayır, netleştirme, önizlemeyi değiştirme, iyileştir, çevir, taşı, boyutlandır, sil, yenile, öneri, görünüm değiştirme, tuval teması, 4 tür API hatası, bozuk kayıt) + boş/dolu tuval `toHaveScreenshot` | `npm run test:e2e` | ✅ 18/18 |
 | 4. Canlı eval (gerçek Gemini) | Golden set, aynı istek 2 kez → aynı hash mi, metamorfik gruplar, süre, token, maliyet | `npm run test:live` | aşağıda |
 
-**Son çalıştırma:** `npm test` → **86/86**, `npm run test:e2e` → **15/15**
+**Son çalıştırma:** `npm test` → **93/93**, `npm run test:e2e` → **18/18**
 
 ### Determinizm nasıl sağlandı?
 

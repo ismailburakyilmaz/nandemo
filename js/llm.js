@@ -19,8 +19,8 @@ export function isMockMode(search = location.search) {
   return new URLSearchParams(search).get('mock') === '1';
 }
 
-export async function askForBox({ intent, widget, canvas }) {
-  const payload = { intent, today: todayStr(), timezone: userTimeZone(), widget: widget || undefined, canvas: canvas?.length ? canvas : undefined };
+export async function askForBox({ intent, widget, canvas, theme }) {
+  const payload = { intent, today: todayStr(), timezone: userTimeZone(), widget: widget || undefined, canvas: canvas?.length ? canvas : undefined, theme: theme || undefined };
 
   if (isMockMode()) {
     const env = await mockAsk(payload);
@@ -28,7 +28,7 @@ export async function askForBox({ intent, widget, canvas }) {
   }
 
   // Aynı niyet + aynı gün + aynı kutu → önbellekten (determinizm + kota)
-  const cacheKey = stableStringify({ v: PROMPT_VERSION, i: normalizeIntent(intent), d: payload.today, z: payload.timezone, w: widget || null, c: payload.canvas || null });
+  const cacheKey = stableStringify({ v: PROMPT_VERSION, i: normalizeIntent(intent), d: payload.today, z: payload.timezone, w: widget || null, c: payload.canvas || null, t: payload.theme || null });
   const cached = cacheGet(cacheKey);
   if (cached) return { ...cached, fromCache: true };
 

@@ -53,6 +53,8 @@ Tarifte bir `style` alanı var: `{ "hue": 205, "mood": "sakin", "surface": "dalg
 - `cardVars()` bunları kartın CSS değişkenlerine (`--bg`, `--ink`, `--accent`, `--surface`, `--font`) çevirir. Kartın bütün CSS'i bu değişkenleri kullanır, bu yüzden her kart kendi kişiliğini taşır.
 - Yeni kutu istenirken tuvaldeki kutuların kısa bir özeti (başlık, ton, yüzey, şekil) de gider. Böylece yapay zekâ “aynısını yapma” kuralını uygulayabilir.
 - **Tuval teması:** `canvasTheme(kutular, şuAn, kullanıcınınSeçimi)` saf bir fonksiyon. Kutuların tonlarının **dairesel ortalamasını** alır (350° ile 10°'nin ortalaması 0°'dir, düz ortalama 180° yanlış sonucunu verirdi), büyük kutulara daha çok ağırlık verir, kutu sayısına göre evre seçer, saat 20:00'den sonra koyu tona geçer.
+- Her kutunun `style.art` alanında resmi durur: `[{"k":"fuji",...},{"k":"torii",...}]`. Hangi figürün nereye geleceğini Gemini seçer, figürlerin kendisi `figures.js`'te hazırdır, `app.js` içindeki `fitArt()` resmi kutudaki boş yere sığdırır.
+- Kullanıcı “arkaplanda dağ ve ev olsun, yağmur yağsın” derse Gemini `theme` içine bir `scene` yazar: her parça için tür, yer, boy ve renk. `scene.js` sayıları doğrular (`sceneErrors`), bozuk parçayı atar (`cleanScene`), evi tepeye oturtur (`settle`) ve SVG olarak çizer (`renderScene`). Gemini SVG ya da kod yazmaz, sadece sayı verir.
 - Kullanıcı “tuvali gece gökyüzü gibi yap” derse Gemini `{"action":"theme", ...}` döner. Arkaplan önce önizlenir, “Saklayayım mı?” diye sorulur.
 
 ## “Her gün bana bir şey öğret” nasıl çalışıyor?
@@ -94,7 +96,7 @@ Sadece Vercel'in ortam değişkeninde. Tarayıcı `/api/intent`'e istek atar, an
 Ödev yerel oturumu kabul ediyor ve 3 günlük sürede güvenilir bir sonuç istedim. Eksiği: veriler o tarayıcıda kalıyor. README'de sınırlama olarak yazdım.
 
 **Kota dolarsa ne oluyor?**
-Ücretsiz katmanda günlük sınır model başına sayılıyor. Ayrıca Google'ın modelleri yoğun saatlerde “503” dönebiliyor; canlı denemede başımıza geldi. `askWithFallback()` önce `gemini-3.5-flash-lite`'ı dener. Hata gelirse hemen, birkaç saniyede cevap gelmezse de beklerken sıradakini başlatır; ilk geçerli cevap kazanır. Hiçbiri olmazsa kullanıcı anlaşılır bir mesaj ve “Tekrar dene” düğmesi görür.
+Ücretsiz katmanda günlük sınır model başına sayılıyor. Ayrıca Google'ın modelleri yoğun saatlerde “503” dönebiliyor; canlı denemede başımıza geldi. `askWithFallback()` iki hızlı modele (`gemini-3.5-flash-lite` ve `gemini-3.1-flash-lite`) aynı anda sorar, ilk geçerli cevap kazanır. İkisi de olmazsa sıradaki modellere geçer. Hiçbiri olmazsa kullanıcı anlaşılır bir mesaj ve “Tekrar dene” düğmesi görür.
 
 **Kartlardaki bilgi doğru mu, kim kontrol ediyor?**
 Bilgi destelerini önce güçlü modeller yazar. Onlar doluysa hafif model yazar ve `auditDeck()` ikinci bir çağrıyla şüpheli kartları eler. Bu da garanti değil, o yüzden her cevapta “Doğrula ↗” var. Hangi modelin yazdığı kutunun arkasında görünür.
