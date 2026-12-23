@@ -296,3 +296,24 @@ test('sayaç dönemi: günlük her gün, haftalık her pazartesi sıfırlanır; 
   assert.equal(rollCounters(t(undefined), '2026-12-24').blocks[0].value, 3);
   assert.equal(vt(first).ok, true);
 });
+
+import { modelsFor, isKnowledgeIntent, DEFAULT_MODEL } from '../js/gemini.js';
+const { parseMet } = await import('../js/render.js');
+test('bilgi desteleri güçlü modele, diğer istekler günlük kotası yüksek modele gider', () => {
+  for (const s of ['Her gün bana bir kelimenin nereden geldiğini öğret', 'her sabah bana uzaydan bir bilgi ver', '“Uzay” destesi bitti. Aynı daily id…']) assert.equal(isKnowledgeIntent(s), true, s);
+  for (const s of ['günde 8 bardak su', 'annemi haftada 2 kez arayayım', 'samsun hava durumu', 'her gün ilacımı içtim mi işaretleyeyim']) assert.equal(isKnowledgeIntent(s), false, s);
+  assert.equal(modelsFor('samsun hava durumu')[0], DEFAULT_MODEL);
+  const deck = { blocks: [{ type: 'daily' }] };
+  assert.equal(isKnowledgeIntent('sorular daha zor olsun', deck), true);
+  assert.equal(isKnowledgeIntent('mavi yap', deck), false);
+  const m = modelsFor('her gün bana bir şey öğret');
+  assert.notEqual(m[0], DEFAULT_MODEL);
+  assert.ok(m.includes(DEFAULT_MODEL));
+  assert.equal(new Set(m).size, m.length);
+});
+test('yedek hava durumu servisi (MET Norway) doğru okunur', () => {
+  const mk = (c) => ({ properties: { timeseries: [{ data: { instant: { details: { air_temperature: 7.6 } }, next_1_hours: { summary: { symbol_code: c } } } }] } });
+  assert.deepEqual(parseMet(mk('lightrain')), { temp: 8, icon: '🌧️', desc: 'Yağmurlu' });
+  assert.equal(parseMet(mk('partlycloudy_day')).desc, 'Az bulutlu');
+  assert.equal(parseMet(mk('cloudy')).desc, 'Bulutlu');
+});

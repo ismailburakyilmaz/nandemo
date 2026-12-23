@@ -83,6 +83,7 @@ export const hueName = (h) => HUE_NAMES.find(([max]) => h < max)[1];
 export function describeStyle(st) {
   const parts = [`${hueName(st.hue)} tonlu (${st.hue}°)`, MOOD[st.mood], SURFACE[st.surface] + ' yüzey', SHAPE[st.shape] + ' şekli', FONT[st.font]];
   if (st.decor && st.decor !== 'yok') parts.push(`köşede ${DECOR[st.decor]} süsü`);
+  if (st.stickers?.length) parts.push(`çıkartmalar ${st.stickers.join(' ')}`);
   return `Görünüm: ${parts.join(', ')}`;
 }
 

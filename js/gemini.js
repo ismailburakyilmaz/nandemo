@@ -15,6 +15,23 @@ import { validateEnvelope, normalizeIntent } from './schema.js';
 export const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
 export const FALLBACK_MODELS = ['gemini-3.1-flash-lite', 'gemini-3.6-flash'];
 
+// Bilgi destesi (daily) için önce daha güçlü modeller: canlı denemede Lite,
+// kelime kökenlerinde yanlış cevaplar yazdı. Deste haftada bir kurulduğu için
+// bu modellerin düşük günlük kotası yetiyor; dolarsa yine Lite'a düşeriz.
+export const KNOWLEDGE_MODELS = ['gemini-3.8-flash', 'gemini-3.6-flash'];
+
+export function isKnowledgeIntent(intent, widget) {
+  const t = normalizeIntent(intent);
+  // Destenin içeriği değişecekse de (örn. "sorular daha zor olsun") güçlü model
+  if (widget?.blocks?.some((b) => b.type === 'daily') && /soru|kart|bilgi|konu|kolay|zor|kelime|cevap/.test(t)) return true;
+  return /destesi bitti/.test(t) || (/her gün|günlük|her sabah|her akşam/.test(t) && /öğret|bilgi|öğren|sor(?![a-zçğıöşü])|soru|anlat|kelime/.test(t));
+}
+
+export function modelsFor(intent, primary = DEFAULT_MODEL, widget) {
+  const base = [primary, ...FALLBACK_MODELS];
+  return [...new Set(isKnowledgeIntent(intent, widget) ? [...KNOWLEDGE_MODELS, ...base] : base)];
+}
+
 export class LlmError extends Error {
   constructor(code, message, details) {
     super(message);
@@ -82,20 +99,20 @@ export async function askGemini({ apiKey, model = DEFAULT_MODEL, intent, today, 
 }
 
 // Modelleri sırayla dener. Hepsi başarısızsa ilk hatayı fırlatır.
-// Zaman aşımında tekrar denemeyiz (kullanıcı zaten bekledi); anahtar
-// yoksa denemenin anlamı yok.
-export async function askWithFallback({ models, budgetMs = 22000, ...opts }) {
+// Zaman aşımında da süre kaldıysa sıradaki model denenir; anahtar yoksa
+// denemenin anlamı yok.
+export async function askWithFallback({ models, budgetMs = 38000, ...opts }) {
   const t0 = performance.now();
   let first = null;
   for (const model of models) {
     const left = budgetMs - (performance.now() - t0);
-    if (left < 2000) break;
+    if (left < 3000) break;
     try {
-      const r = await askGemini({ ...opts, model, timeoutMs: Math.min(14000, left) });
+      const r = await askGemini({ ...opts, model, timeoutMs: Math.min(20000, left) });
       return { ...r, model };
     } catch (e) {
       first ??= e;
-      if (!(e instanceof LlmError) || !['quota', 'upstream', 'bad_output'].includes(e.code)) throw e;
+      if (!(e instanceof LlmError) || !['quota', 'upstream', 'bad_output', 'timeout'].includes(e.code)) throw e;
     }
   }
   throw first;

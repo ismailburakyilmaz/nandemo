@@ -13,7 +13,7 @@ import { mockAsk } from './mock-llm.js';
 
 export class UserFacingError extends Error {}
 
-const TIMEOUT_MS = 25000;
+const TIMEOUT_MS = 43000;
 
 export function isMockMode(search = location.search) {
   return new URLSearchParams(search).get('mock') === '1';

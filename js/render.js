@@ -70,16 +70,34 @@ async function fetchJson(url, ms = 8000) {
   }
 }
 
+// Yedek servis: MET Norway (anahtarsız). Sembol adları "lightrain_day" gibi gelir.
+const MET = [
+  [/thunder/, '⛈️', 'Fırtınalı'], [/snow|sleet/, '🌨️', 'Karlı'], [/rain/, '🌧️', 'Yağmurlu'], [/fog/, '🌫️', 'Sisli'],
+  [/partlycloudy|fair/, '🌤️', 'Az bulutlu'], [/cloudy/, '☁️', 'Bulutlu'], [/clearsky/, '☀️', 'Açık'],
+];
+
+export function parseMet(json) {
+  const now = json.properties.timeseries[0].data;
+  const symbol = (now.next_1_hours ?? now.next_6_hours)?.summary?.symbol_code ?? '';
+  const [, icon, desc] = MET.find(([re]) => re.test(symbol)) ?? [null, '🌡️', ''];
+  return { temp: Math.round(now.instant.details.air_temperature), icon, desc };
+}
+
 async function getWeather(city) {
   const hit = weatherCache.get(city);
   if (hit && Date.now() - hit.t < 10 * 60 * 1000) return hit.value;
   const geo = await fetchJson(`https://geocoding-api.open-meteo.com/v1/search?count=1&language=tr&name=${encodeURIComponent(city)}`);
   const place = geo?.results?.[0];
   if (!place) throw new Error('şehir bulunamadı');
-  const fc = await fetchJson(`https://api.open-meteo.com/v1/forecast?latitude=${place.latitude}&longitude=${place.longitude}&current=temperature_2m,weather_code&timezone=auto`);
-  const code = fc?.current?.weather_code;
-  const [, icon, desc] = WMO.find(([codes]) => codes.includes(code)) ?? [null, '🌡️', ''];
-  const value = { temp: Math.round(fc.current.temperature_2m), icon, desc, place: place.name };
+  let w;
+  try {
+    const fc = await fetchJson(`https://api.open-meteo.com/v1/forecast?latitude=${place.latitude}&longitude=${place.longitude}&current=temperature_2m,weather_code&timezone=auto`, 4000);
+    const [, icon, desc] = WMO.find(([codes]) => codes.includes(fc.current.weather_code)) ?? [null, '🌡️', ''];
+    w = { temp: Math.round(fc.current.temperature_2m), icon, desc };
+  } catch {
+    w = parseMet(await fetchJson(`https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=${place.latitude.toFixed(3)}&lon=${place.longitude.toFixed(3)}`));
+  }
+  const value = { ...w, place: place.name };
   weatherCache.set(city, { t: Date.now(), value });
   return value;
 }
@@ -235,17 +253,22 @@ const BUILDERS = {
 
   weather(b) {
     const el = h('div', 'blk-weather');
-    el.append(h('span', 'muted', `${b.city} için hava durumu alınıyor…`));
-    getWeather(b.city)
-      .then((w) => {
-        el.replaceChildren(
-          h('div', 'wx-icon', w.icon),
-          (() => { const d = h('div', 'wx-info'); d.append(h('div', 'wx-temp', `${w.temp}°C`), h('div', 'muted', `${w.place} · ${w.desc}`)); return d; })(),
-        );
-      })
-      .catch(() => {
-        el.replaceChildren(h('span', 'muted', `${b.city} için hava durumu şu an alınamadı.`));
-      });
+    const load = () => {
+      el.replaceChildren(h('span', 'muted', `${b.city} için hava durumu alınıyor…`));
+      getWeather(b.city)
+        .then((w) => {
+          const info = h('div', 'wx-info');
+          info.append(h('div', 'wx-temp', `${w.temp}°C`), h('div', 'muted', `${w.place} · ${w.desc}`));
+          el.replaceChildren(h('div', 'wx-icon', w.icon), info);
+        })
+        .catch(() => {
+          const again = h('button', 'daily-btn', 'Tekrar dene');
+          again.type = 'button';
+          again.onclick = load;
+          el.replaceChildren(h('span', 'muted', `${b.city} için hava durumu şu an alınamadı.`), again);
+        });
+    };
+    load();
     return { el };
   },
 };
@@ -288,7 +311,10 @@ BUILDERS.daily = (b, ctx) => {
       return d;
     }));
     const parts = [h('p', 'daily-q', card.q)];
-    if (!open) {
+    if (!ctx.interactive) {
+      // Önizlemede çalışmayan düğme göstermeyiz: ilk deneyen kullanıcı ona basıp duruyordu
+      parts.push(h('p', 'muted daily-wait', 'Cevap, kutuyu sakladıktan sonra açılır.'));
+    } else if (!open) {
       parts.push(btn('Cevabı gör', 'daily-btn is-main', () => { open = true; draw(); }));
     } else {
       parts.push(h('p', 'daily-a', card.a));

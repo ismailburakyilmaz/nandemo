@@ -9,7 +9,7 @@
 
 import { MOODS, SURFACES, SHAPES, FONTS, DECORS, PATTERNS } from './style.js';
 
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 
 // Yapı taşları: kullanıcı bunları hiç görmez, LLM bunlarla kutu kurar.
 export const BLOCK_TYPES = [
@@ -33,6 +33,7 @@ export const LIMITS = {
   blocksMin: 1,
   blocksMax: 6,
   itemsMax: 20,
+  stickersMax: 5,
   cardsMin: 3, cardsMax: 10, cardQMax: 120, cardAMax: 260,
   wMin: 2, wMax: 12, // tuval 12 sütun
   hMin: 1, hMax: 6,
@@ -186,11 +187,17 @@ function validateBlock(b, i, errors) {
 // LLM serbest CSS/renk kodu yazamaz, kütüphaneden seçer.
 const STYLE_ENUMS = { mood: MOODS, surface: SURFACES, shape: SHAPES, font: FONTS, decor: DECORS };
 
+// Çıkartma: tek bir emoji (metin, HTML ya da adres olamaz)
+export const isSticker = (s) => typeof s === 'string' && s.length <= 16 && /^[\p{Extended_Pictographic}\p{Emoji_Component}]+$/u.test(s) && /\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(s);
+
 function validateStyle(st, errors) {
   if (!isObj(st)) return errors.push('style: nesne olmalı');
-  const extra = extraKeys(st, ['hue', ...Object.keys(STYLE_ENUMS)]);
+  const extra = extraKeys(st, ['hue', 'stickers', ...Object.keys(STYLE_ENUMS)]);
   if (extra.length) errors.push(`style: izin verilmeyen alan(lar): ${extra.join(', ')}`);
   if (st.hue !== undefined && (!isInt(st.hue) || st.hue < 0 || st.hue > 359)) errors.push('style.hue: 0-359 arası tam sayı');
+  if (st.stickers !== undefined && !(Array.isArray(st.stickers) && st.stickers.length <= LIMITS.stickersMax && st.stickers.every(isSticker))) {
+    errors.push(`style.stickers: en çok ${LIMITS.stickersMax} emoji`);
+  }
   for (const [k, list] of Object.entries(STYLE_ENUMS)) {
     if (st[k] !== undefined && !list.includes(st[k])) errors.push(`style.${k}: ${list.join(', ')} değerlerinden biri`);
   }

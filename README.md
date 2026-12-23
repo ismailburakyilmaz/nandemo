@@ -6,7 +6,7 @@
 
 | | |
 |---|---|
-| 🌐 Canlı | **https://BURAYA-VERCEL-LINKI.vercel.app** |
+| 🌐 Canlı | **https://nandemo-snowy.vercel.app** |
 | 🎬 Demo videosu | **https://youtu.be/BURAYA** |
 | 🧪 Denemek için anahtarsız mod | canlı linkin sonuna `?mock=1` ekle (kurallı taklit, ekranda “Deneme modu” yazar) |
 
@@ -37,7 +37,7 @@ Minecraft'ta birkaç blok türüyle sonsuz yapı kurulur. Burada da öyle: *“a
 | Z1 | Giriş | Kullanıcı adıyla yerel oturum; her ad yalnızca kendi tuvalini görür |
 | Z2 | Boş tuval | İlk girişte hiçbir hazır kutu yok |
 | Z3 | Niyetten kutu | Yazarak ya da 🎤 ile sesle (Web Speech API, tr-TR) |
-| Z4 | “Saklayayım mı?” | Kutu önce kesik çizgili önizleme olarak gelir; Evet → sabitlenir, Hayır → kaybolur |
+| Z4 | “Saklayayım mı?” | Kutu önce önizleme olarak gelir: öbür kutular soluklaşır, altında büyük bir Evet/Hayır şeridi durur. Evet → sabitlenir, Hayır → kaybolur. Saklamadan önce “mavi yap”, “kedi çizimleri ekle” diye yazarak ya da tek dokunuşla (başka renk, çıkartma, sadeleştir, öncekine dön) değiştirilebilir. Karar yazıyla ya da sesle de verilebilir (“evet”) |
 | Z5 | Pin, taşı, boyutlandır | Başlıktan sürükle, sağ alt köşeden boyutlandır (gridstack.js) |
 | Z6 | Düzenle ve sil | ✎ ile kutuyu seç, yeni isteğini yaz (“ilerleme çubuğu ekle”, “büyüt”). 🗑 ile sil, 7 sn içinde “Geri al” |
 | Z7 | Kalıcılık | Yer, boyut, tarif ve sayaç/liste durumu localStorage'da; yenileyince aynen geri gelir |
@@ -49,7 +49,7 @@ Minecraft'ta birkaç blok türüyle sonsuz yapı kurulur. Burada da öyle: *“a
 - **🗝️ Her gün bana bir şey öğret:** *“Her gün bana bir kelimenin nereden geldiğini öğret”* deyince yapay zekâ 7 kartlık bir deste yazar, her gün biri açılır. Önce soru görünür, cevap dokununca gelir (hatırlamaya çalışmak, tekrar okumaktan daha kalıcı öğretir: [testing effect](https://pmc.ncbi.nlm.nih.gov/articles/PMC10409703)). “Biliyordum / Yeni öğrendim” işaretleri saklanır; deste bitince tuval, bu işaretlere göre daha zor ya da daha kolay bir deste önerir. Derste anlatılan *The Primer* fikrinin en doğrudan karşılığı bu kutu. Cevabı yapay zekâ yazdığı için her kartta **Doğrula ↗** bağlantısı var.
 - **📅 Takvimi bilen sayaçlar:** “günde 8 bardak” her gün, “haftada 2 arama” her pazartesi kendiliğinden sıfırlanır.
 
-- **🎨 Her kutunun kendi kişiliği:** Yapay zekâ kutuya sadece işlev değil, görünüm de seçer: renk tonu, ruh hali (sakin/canlı/pastel/koyu), yüzey (dalgalı, defter kâğıdı, ızgara, buzlu cam…), kenar şekli (hap, bilet, kesik köşe, yaprak…), yazı tipi ve köşe süsü. Su takibi dalgalı ve hap şeklinde, sınav geri sayımı çizgili bir bilet, Tokyo saati koyu ve daktilo yazılı olur. Yeni kutu tuvaldeki kutuların aynısı olmasın diye yapay zekâya tuvalin kısa bir özeti de gider. “Daha eğlenceli yap” ya da “sade yap” deyince sadece görünüm değişir, işlev korunur.
+- **🎨 Her kutunun kendi kişiliği:** Yapay zekâ kutuya sadece işlev değil, görünüm de seçer: renk tonu, ruh hali (sakin/canlı/pastel/koyu), yüzey (dalgalı, defter kâğıdı, ızgara, buzlu cam…), kenar şekli (hap, bilet, kesik köşe, yaprak…), yazı tipi ve köşe süsü. İstersen konuna uygun çıkartmalar da serpiştirir. Su takibi dalgalı ve hap şeklinde, sınav geri sayımı çizgili bir bilet, Tokyo saati koyu ve daktilo yazılı olur. Yeni kutu tuvaldeki kutuların aynısı olmasın diye yapay zekâya tuvalin kısa bir özeti de gider. “Daha eğlenceli yap” ya da “sade yap” deyince sadece görünüm değişir, işlev korunur.
 - **🌗 Kullanıcıyla gelişen tuval:** Arkaplan, Material You'nun duvar kâğıdından renk çıkarması gibi kullanıcının kutularından renk alır. Boşken sade bir kâğıt; ilk kutuyla hafif bir ışık; 2-3 kutuda baskın renklerden bir karışım; 4+ kutuda desen ekler. Akşam 20:00'den sonra aynı renkler koyu tona geçer. Kullanıcı “tuvali gece gökyüzü gibi yap” derse kendi arkaplanını seçer, “arkaplanı otomatiğe al” deyince yine kutulardan türetilir.
 
 - **Kutunun arkası (tarifi göster):** Her kutu ⟲ ile çevrilir. Arkasında, yapay zekânın onu hangi yapı taşlarıyla kurduğu insan diliyle ve ham JSON olarak yazar. Bu sayede kara kutu yok. Kullanıcıya gösterilen bu tarif, testlerin kontrol ettiği nesnenin ta kendisi.
@@ -107,7 +107,7 @@ flowchart LR
 | `js/clock.js` | Tek “şu an” kaynağı (`?now=` ile sabitlenebilir) |
 | `js/mock-llm.js` | Deneme modu: anahtarsız ve deterministik kurallı taklit |
 
-**Teknolojiler:** Düz JavaScript (ES modülleri, derleme adımı yok) · gridstack.js 14 (repoya dahil, CDN'e bağımlı değil) · Google Gemini API (`gemini-3.5-flash-lite`; kota dolarsa sırayla `gemini-3.1-flash-lite` ve `gemini-3.6-flash`; ücretsiz katman) · Vercel · Open-Meteo (anahtarsız hava durumu) · Node test runner · Playwright
+**Teknolojiler:** Düz JavaScript (ES modülleri, derleme adımı yok) · gridstack.js 14 (repoya dahil, CDN'e bağımlı değil) · Google Gemini API (`gemini-3.5-flash-lite`; kota dolarsa sırayla `gemini-3.1-flash-lite` ve `gemini-3.6-flash`; bilgi destelerinde önce `gemini-3.8-flash`; ücretsiz katman) · Vercel · Open-Meteo, yedeği MET Norway (anahtarsız hava durumu) · Node test runner · Playwright
 
 ## Güvenlik
 
@@ -138,10 +138,10 @@ npm run dev                 # http://localhost:3000  (anahtarsız: /?mock=1)
 | 2. Metamorfik | “İstanbul hava durumu” = “İSTANBUL HAVA DURUMU” = “  istanbul   hava durumu!!!” aynı girdiye dönüşmeli. Türkçe İ→i, I→ı tuzağı dahil. Anlam değiştiren fark (8 → 6 bardak) korunmalı | `npm test` | ✅ |
 | 2. Snapshot | Kutunun arkasındaki açıklama metni | `npm test` | ✅ |
 | 2. Örtük kahin | Kutu içeriği taşmasın (`fitHeight`), sayfa çökmesin | `npm test` · e2e | ✅ |
-| 3. Uçtan uca + görsel regresyon | Demo adımlarının hepsi otomatik (giriş, 4+ kutu, Hayır, netleştirme, iyileştir, çevir, taşı, boyutlandır, sil, yenile, öneri, görünüm değiştirme, tuval teması, 4 tür API hatası, bozuk kayıt) + boş/dolu tuval `toHaveScreenshot` | `npm run test:e2e` | ✅ 10/10 |
+| 3. Uçtan uca + görsel regresyon | Demo adımlarının hepsi otomatik (giriş, 4+ kutu, Hayır, netleştirme, önizlemeyi değiştirme, iyileştir, çevir, taşı, boyutlandır, sil, yenile, öneri, görünüm değiştirme, tuval teması, 4 tür API hatası, bozuk kayıt) + boş/dolu tuval `toHaveScreenshot` | `npm run test:e2e` | ✅ 14/14 |
 | 4. Canlı eval (gerçek Gemini) | Golden set, aynı istek 2 kez → aynı hash mi, metamorfik gruplar, süre, token, maliyet | `npm run test:live` | aşağıda |
 
-**Son çalıştırma:** `npm test` → **79/79**, `npm run test:e2e` → **10/10**
+**Son çalıştırma:** `npm test` → **82/82**, `npm run test:e2e` → **14/14**
 
 ### Determinizm nasıl sağlandı?
 

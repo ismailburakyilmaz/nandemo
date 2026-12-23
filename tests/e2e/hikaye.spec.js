@@ -113,3 +113,97 @@ test('telefonda eklenen kutular bilgisayarda düzgün genişlikte ve üst üste 
     expect(a[0] < b[0] + b[2] && a[0] + a[2] > b[0] && a[1] < b[1] + b[3] && a[1] + a[3] > b[1]).toBe(false);
   }));
 });
+
+test('hava durumu: ana servis çökerse yedeği devreye girer, ikisi de çökerse Tekrar dene çıkar', async ({ page }) => {
+  let metUp = false;
+  await page.route('https://api.open-meteo.com/**', (r) => r.abort('failed'));
+  await page.route('https://api.met.no/**', (r) => (metUp ? r.fulfill({ json: { properties: { timeseries: [{ data: { instant: { details: { air_temperature: 4.2 } }, next_1_hours: { summary: { symbol_code: 'cloudy' } } } }] } } }) : r.abort('failed')));
+  await login(page, at('2026-12-23T14:00'), 'hava');
+  await say(page, 'samsun hava durumu');
+  await yes(page);
+  const c = card(page, 'Samsun hava durumu');
+  await expect(c).toContainText('alınamadı');
+  metUp = true;
+  await c.getByRole('button', { name: 'Tekrar dene' }).click();
+  await expect(c).toContainText('4°C');
+});
+
+test('önizleme: karar şeridi öne çıkar; saklamadan önce yazarak ya da tek dokunuşla değiştirilir', async ({ page }) => {
+  await login(page, at('2026-12-23T14:00'), 'onizleme');
+  await say(page, 'günde 8 bardak su');
+  await yes(page);
+  await say(page, 'her gün bana bir bilgi öğret');
+  const p = page.locator('.is-previewing');
+  const hue = () => p.locator('.card').evaluate((e) => e.style.getPropertyValue('--bg'));
+
+  // Çalışmayan "Cevabı gör" yok; kutunun içine basınca karar şeridi kendini gösterir
+  await expect(p.getByRole('button', { name: 'Cevabı gör' })).toHaveCount(0);
+  await expect(p.locator('.bar-preview')).toContainText('Saklayayım mı?');
+  await p.locator('.daily-q').click({ force: true });
+  await expect(p.locator('.bar-preview')).toHaveClass(/nudge/);
+
+  // Tek dokunuş: renk (yapay zekâya gitmez), geri dönüş
+  const h0 = await hue();
+  await page.getByRole('button', { name: 'Başka renk' }).click();
+  expect(await hue()).not.toBe(h0);
+  await page.getByRole('button', { name: 'Öncekine dön' }).click();
+  expect(await hue()).toBe(h0);
+
+  // Yazarak: çizim ekle, sonra anlaşılmayan bir istek önizlemeyi bozmaz
+  await say(page, 'kedi çizimleri ekle');
+  await expect(p.locator('.card-stickers')).toContainText('🐈');
+  await say(page, 'bilinmeyen bir şey');
+  await expect(page.locator('#status')).toContainText('anlayamadım');
+  await expect(p.locator('.bar-preview')).toBeVisible();
+  await expect(items(page)).toHaveCount(1); // hâlâ hiçbir şey saklanmadı
+
+  // Karar yazıyla da verilebilir; değişiklikler yenilemeden sonra da kalır
+  await say(page, 'evet');
+  await expect(items(page)).toHaveCount(2);
+  await page.reload();
+  await expect(card(page, 'Bugünün bilgisi').locator('.card-stickers')).toContainText('🐾');
+
+  // Var olan kutuyu düzenlerken Hayır: art arda değişikliklerden sonra ilk haline döner
+  const water = card(page, 'Su takibi');
+  const w0 = await water.locator('.card').evaluate((e) => e.style.getPropertyValue('--bg'));
+  await water.locator('button[title="Bu kutuyu iyileştir"]').click();
+  await say(page, 'rengini kırmızı yap');
+  await page.getByRole('button', { name: 'Başka renk' }).click();
+  await say(page, 'hayır');
+  expect(await water.locator('.card').evaluate((e) => e.style.getPropertyValue('--bg'))).toBe(w0);
+  await expect(page.locator('.has-preview')).toHaveCount(0);
+});
+
+test('önizleme düzeltilirken yapay zekâ hata verirse kutu ve karar şeridi yerinde kalır', async ({ page }) => {
+  await login(page, at('2026-12-23T14:00').replace('mock=1&', ''), 'kota');
+  await page.route('**/api/intent', (r) => r.fulfill({ json: { action: 'create', widget: { title: 'Not', emoji: '📝', w: 3, h: 2, blocks: [{ type: 'text', text: 'Süt al' }] } } }));
+  await say(page, 'not: süt al');
+  await expect(page.locator('.is-previewing')).toBeVisible();
+  await page.unroute('**/api/intent');
+  await page.route('**/api/intent', (r) => r.fulfill({ status: 429, json: { error: { code: 'quota', message: 'Ücretsiz kota doldu.' } } }));
+  await say(page, 'mavi yap');
+  await expect(page.locator('#status')).toContainText('kota');
+  await expect(page.locator('#intent')).toHaveValue('mavi yap'); // yazdığı kaybolmaz
+  await yes(page);
+  await expect(items(page)).toHaveCount(1);
+});
+
+test('telefonda Evet/Hayır hiçbir zaman alttaki yazma alanının arkasında kalmaz', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await login(page, at('2026-12-23T14:00'), 'kucuk');
+  const visible = () => page.locator('.bar-preview .bar-yes').evaluate((e) => {
+    const r = e.getBoundingClientRect();
+    return document.elementFromPoint(r.left + r.width / 2, r.bottom - 2) === e;
+  });
+  for (const t of ['annemi haftada 2 kez arayayım', 'her gün bana bir bilgi öğret', 'samsun hava durumu', 'yapılacaklar: a, b, c, d, e, f']) {
+    await say(page, t);
+    await expect(page.locator('.bar-preview')).toBeVisible();
+    await expect.poll(visible, { message: t }).toBe(true);
+    await say(page, 'kedi çizimleri ekle'); // "Öncekine dön" de gelir, panel büyür
+    await expect(page.getByRole('button', { name: 'Öncekine dön' })).toBeVisible();
+    await page.waitForTimeout(700);
+    expect(await visible(), `${t} + düzeltme`).toBe(true);
+    await yes(page);
+  }
+  await expect(items(page)).toHaveCount(4);
+});

@@ -106,8 +106,10 @@ test('demo akışı: 4+ kutu, Hayır, netleştirme, iyileştir, çevir, taşı, 
   expect(Number(movedY)).toBeGreaterThan(0);
 
   const wBefore = Number(await water.getAttribute('gs-w'));
+  await water.evaluate((e) => e.scrollIntoView({ block: 'center' })); // yazma alanının altında kalmasın
   await water.hover();
   const handle = water.locator('.ui-resizable-se');
+  await handle.hover(); // kutu yerine otururken (animasyon) tutmaya çalışma: hover durmasını bekler
   const hb = await handle.boundingBox();
   await page.mouse.move(hb.x + hb.width / 2, hb.y + hb.height / 2);
   await page.mouse.down();

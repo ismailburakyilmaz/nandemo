@@ -261,3 +261,50 @@ button { font: inherit; cursor: pointer; }
 .daily-btn { border: 1px solid var(--line); background: var(--soft); color: var(--ink); border-radius: 999px; padding: 6px 13px; font-size: 13px; font-weight: 600; }
 .daily-btn.is-main { background: var(--accent); border-color: var(--accent); color: var(--bg); }
 .daily-verify { margin-left: auto; color: var(--accent); font-weight: 600; text-decoration: none; }
+
+/* ---------- önizleme: karar şeridi ----------
+   Kutunun kendi renklerinin tersi (mürekkep zemin, zemin rengi yazı):
+   hangi renk seçilirse seçilsin kontrast yüksek kalır. */
+.card-bar.bar-preview {
+  background: var(--ink); color: var(--bg); border-top: 0; padding: 10px 12px; gap: 8px; box-shadow: none;
+}
+.bar-preview .bar-text { flex: 1 1 110px; font-size: 16px; font-weight: 700; letter-spacing: -.01em; }
+.bar-preview .bar-yes, .bar-preview .bar-no { min-height: 38px; padding: 6px 18px; font-size: 15px; font-weight: 700; border-radius: 10px; }
+.bar-preview .bar-yes { background: var(--bg); color: var(--ink); border-color: var(--bg); }
+.bar-preview .bar-no { background: transparent; color: var(--bg); border-color: color-mix(in oklch, var(--bg) 55%, transparent); }
+.bar-preview button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.bar-preview.nudge .bar-yes, .bar-preview.nudge .bar-no { animation: nudge .5s ease-in-out; }
+@keyframes nudge { 0%, 100% { transform: none; } 30% { transform: translateY(-5px); } 65% { transform: translateY(2px); } }
+
+.is-preview .card-face { padding-bottom: 66px; }
+.is-preview .card-decor { margin-bottom: 58px; }
+.is-preview .card-stickers { bottom: 58px; }
+.grid-stack-item > .card { transition: opacity .25s; }
+.has-preview .grid-stack-item:not(.is-previewing) { pointer-events: none; }
+.has-preview .grid-stack-item:not(.is-previewing) > .card { opacity: .4; }
+.is-previewing { scroll-margin-top: 70px; }
+.is-previewing > .ui-resizable-handle { display: none !important; } /* “Hayır”ın üstüne biniyordu; boyut saklandıktan sonra değişir */
+/* gridstack'in boyutlandırma tutamacı (z-index 100) sabit çubukların üstüne çıkmasın */
+.topbar, .composer-wrap { z-index: 110; }
+.toasts { z-index: 120; }
+.daily-wait { margin: 0; font-size: 13.5px; }
+
+.chip-btn {
+  border: 1px solid var(--line); background: var(--soft); color: var(--ink); border-radius: 999px; padding: 6px 12px; font-size: 13.5px; font-weight: 600;
+}
+.chip-btn:hover { border-color: var(--accent); }
+
+/* ---------- çıkartmalar ---------- */
+.card-stickers { position: absolute; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; opacity: .5; }
+.card-stickers span { position: absolute; line-height: 1; }
+.card-stickers span:nth-child(1) { right: 12px; bottom: 10px; font-size: 46px; transform: rotate(-8deg); }
+.card-stickers span:nth-child(2) { right: 72px; bottom: 8px; font-size: 30px; transform: rotate(12deg); }
+.card-stickers span:nth-child(3) { right: 14px; bottom: 70px; font-size: 28px; transform: rotate(16deg); }
+.card-stickers span:nth-child(4) { right: 118px; bottom: 12px; font-size: 24px; transform: rotate(-14deg); }
+.card-stickers span:nth-child(5) { right: 60px; bottom: 52px; font-size: 20px; transform: rotate(6deg); }
+@media (prefers-reduced-motion: reduce) { .bar-preview.nudge button { animation: none !important; } }
+@media (max-width: 640px) {
+  .status.has-actions { gap: 6px; }
+  .status.has-actions > span { flex-basis: 100%; }
+  .chip-btn { padding: 6px 10px; font-size: 13px; }
+}

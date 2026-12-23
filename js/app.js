@@ -14,7 +14,7 @@ import { suggestFor } from './maturity.js';
 import { fitHeight } from './layout.js';
 import { stampDaily } from './daily.js';
 import { rollCounters } from './period.js';
-import { LIMITS } from './schema.js';
+import { LIMITS, normalizeIntent } from './schema.js';
 import { resolveStyle, cardVars, decorPath, canvasTheme } from './style.js';
 
 initClockFromUrl(location.search);
@@ -27,7 +27,7 @@ let user = null;
 let data = { items: [], dismissed: {}, theme: null };
 let grid = null;
 const cards = new Map(); // kutu id → kart nesnesi
-let preview = null;      // { kind: 'create'|'update', card, tarif, itemId? }
+let preview = null;      // { kind: 'create'|'update', card, tarif, itemId?, history: [önceki tarifler] }
 let target = null;       // düzenlenmek üzere seçilen kutu id'si
 let pendingClarify = null; // { intent, question }
 let busy = false;
@@ -96,6 +96,9 @@ function openCanvas(u) {
   data.items.forEach((it) => mountCard(it));
   grid.batchUpdate(false);
 
+  // Önizleme varken tuvalde başka yere basılırsa karar şeridini göster
+  $('.canvas-wrap').onclick = (e) => { if (preview && !e.target.closest('.card-bar, .card-head')) nudge(); };
+
   setupComposer();
   updateEmptyHint();
   applyCanvasTheme();
@@ -110,6 +113,7 @@ function persist() {
 
 // Tuval arkaplanı: kutulardan renk alarak gelişir (ya da kullanıcının seçtiği tema)
 let themePreview = null;
+let themeIntent = ''; // önizlenen arkaplanı doğuran istek (düzeltme istenirse üstüne eklenir)
 function applyCanvasTheme() {
   const th = canvasTheme(data.items, now(), themePreview ?? data.theme);
   const wrap = $('.canvas-wrap');
@@ -131,9 +135,25 @@ function previewTheme(theme) {
   themePreview = theme.auto ? { auto: true } : theme;
   applyCanvasTheme();
   setStatus(theme.auto ? 'Arkaplan yine kutularından renk alacak. Böyle kalsın mı?' : 'Yeni arkaplan önizlemede. Saklayayım mı?', 'question', [
-    ['Evet', () => { data.theme = theme.auto ? null : theme; themePreview = null; persist(); setStatus('Arkaplan kaydedildi.', 'ok'); }],
-    ['Hayır', () => { themePreview = null; applyCanvasTheme(); setStatus('Arkaplanı eski haline getirdim.', 'info'); }],
+    ['Evet', acceptTheme],
+    ['Hayır', rejectTheme],
   ]);
+  $('#intent').placeholder = 'Ya da değiştir: “daha koyu olsun”';
+}
+
+function acceptTheme() {
+  data.theme = themePreview.auto ? null : themePreview;
+  themePreview = null;
+  persist();
+  $('#intent').placeholder = defaultPlaceholder();
+  setStatus('Arkaplan kaydedildi.', 'ok');
+}
+
+function rejectTheme() {
+  themePreview = null;
+  applyCanvasTheme();
+  $('#intent').placeholder = defaultPlaceholder();
+  setStatus('Arkaplanı eski haline getirdim.', 'info');
 }
 
 // =============================================================
@@ -155,9 +175,11 @@ function createCard(id) {
   const back = el('div', 'card-face card-back');
   const bar = el('div', 'card-bar');
   const decor = el('div', 'card-decor');
+  const stickers = el('div', 'card-stickers');
+  stickers.setAttribute('aria-hidden', 'true');
   bar.hidden = true;
   inner.append(front, back);
-  content.append(decor, inner, bar);
+  content.append(decor, stickers, inner, bar);
   item.append(content);
 
   let renderer = null;
@@ -188,6 +210,8 @@ function createCard(id) {
         decor.className = 'card-decor';
       }
 
+      stickers.replaceChildren(...(st.stickers ?? []).map((s) => el('span', null, s)));
+
       // ön yüz
       const head = el('div', 'card-head');
       head.append(el('span', 'card-emoji', tarif.emoji ?? '▫️'), el('span', 'card-title', tarif.title));
@@ -206,6 +230,7 @@ function createCard(id) {
         interactive: !previewMode,
         onState: (t, opts) => onItemState(id, t, opts),
       });
+      renderer.el.inert = previewMode; // önizleme bakmak içindir, karar şeritte verilir
       front.replaceChildren(head, renderer.el);
 
       // arka yüz: tarif (tersine mühendislik)
@@ -237,6 +262,8 @@ function createCard(id) {
       card.barKind = kind;
       bar.className = `card-bar bar-${kind}`;
       const yes = button(yesLabel, yesLabel, onYes, 'bar-yes');
+      bar.setAttribute('role', 'group');
+      bar.setAttribute('aria-label', text);
       const no = button(noLabel, noLabel, onNo, 'bar-no');
       bar.replaceChildren(el('span', 'bar-text', text), yes, no);
       bar.hidden = false;
@@ -302,11 +329,10 @@ function showCreatePreview(tarif) {
   card.render(tarif, { previewMode: true });
   // Önizlemede altta onay çubuğu var; içerik sığsın diye geçici olarak 1 satır uzun
   grid.makeWidget(card.el, { w: tarif.w, h: Math.min(tarif.h + 1, 7), autoPosition: true, id: card.id });
-  preview = { kind: 'create', card, tarif };
+  preview = { kind: 'create', card, tarif, history: [] };
   card.showBar('preview', 'Saklayayım mı?', 'Evet', 'Hayır', acceptPreview, rejectPreview);
-  card.el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   updateEmptyHint();
-  setStatus('Önizleme hazır. Beğendiysen “Evet” de.', 'info');
+  previewOpened();
 }
 
 function showUpdatePreview(itemId, tarif) {
@@ -317,9 +343,84 @@ function showUpdatePreview(itemId, tarif) {
   card.render(tarif, { previewMode: true });
   // Modele kutunun ekrandaki gerçek boyu gitti; dönen w/h de gerçek boydur ("küçült" gerçekten küçültür)
   if (tarif.w !== it.w || tarif.h !== it.h) grid.update(card.el, isWide() ? { w: tarif.w, h: tarif.h } : { h: tarif.h });
-  preview = { kind: 'update', card, tarif, itemId };
-  card.showBar('preview', 'Bu değişikliği saklayayım mı?', 'Evet', 'Hayır', acceptPreview, rejectPreview);
-  setStatus('Değişiklik önizlemede. Beğendiysen “Evet” de.', 'info');
+  preview = { kind: 'update', card, tarif, itemId, history: [] };
+  card.showBar('preview', 'Saklayayım mı?', 'Evet', 'Hayır', acceptPreview, rejectPreview);
+  previewOpened();
+}
+
+// Önizleme açılınca: öbür kutular soluklaşır, aşağıda "değiştir" seçenekleri çıkar
+function previewOpened() {
+  $('.canvas-wrap').classList.add('has-preview');
+  preview.card.el.classList.add('is-previewing');
+  $('#target-chip').hidden = true;
+  $('#intent').placeholder = 'Değiştir: “mavi yap”…';
+  previewStatus('Saklamadan önce değiştirebilirsin:');
+  revealPreview();
+}
+
+// Karar şeridi alttaki yazma alanının arkasında kalmasın (özellikle telefonda):
+// alanın GERÇEK yüksekliği ölçülür, kutu onun üstüne kadar kaydırılır.
+function revealPreview() {
+  const go = () => {
+    if (!preview) return;
+    const space = $('.composer-wrap').offsetHeight + 32;
+    $('.canvas-wrap').style.paddingBottom = `${space + 20}px`;
+    preview.card.el.style.scrollMarginBottom = `${space}px`;
+    preview.card.el.scrollIntoView({ behavior: 'smooth', block: preview.card.el.offsetHeight + space + 70 > innerHeight ? 'end' : 'nearest' });
+  };
+  requestAnimationFrame(go);
+  setTimeout(go, 400); // ızgaranın yerleşme animasyonu bitince bir kez daha
+}
+
+function previewClosed() {
+  $('.canvas-wrap').style.paddingBottom = '';
+  preview.card.el.style.scrollMarginBottom = '';
+  $('.canvas-wrap').classList.remove('has-preview');
+  preview.card.el.classList.remove('is-previewing');
+  preview = null;
+  $('#target-chip').hidden = !target;
+  $('#intent').placeholder = defaultPlaceholder();
+}
+
+function previewStatus(text, kind = 'info') {
+  const chips = [
+    ['🎨 Başka renk', () => tweakPreview((s) => ({ ...s, hue: (s.hue + 55) % 360 })), 'chip-btn'],
+    ['🐾 Çıkartma ekle', () => submit('konusuna uygun çıkartmalar ekle'), 'chip-btn'],
+    ['Sadeleştir', () => tweakPreview(({ stickers, ...s }) => ({ ...s, mood: 'sakin', surface: 'duz', decor: 'yok' })), 'chip-btn'],
+  ];
+  if (preview.history.length) chips.push(['↩ Öncekine dön', () => { if (!busy) changePreview(preview.history.pop(), 'Önceki haline döndü.', false); }, 'chip-btn']);
+  setStatus(text, kind, chips);
+}
+
+// Renk ve sadelik için yapay zekâya sormaya gerek yok: anında olur, kota harcamaz
+function tweakPreview(fn) {
+  if (!preview || busy) return;
+  const { color, ...rest } = preview.tarif;
+  changePreview({ ...rest, style: fn(resolveStyle(preview.tarif)) }, 'Böyle nasıl?');
+}
+
+// Önizlemedeki kutuyu yeni haliyle göster (henüz hiçbir şey kaydedilmez)
+function changePreview(tarif, text, remember = true) {
+  const old = preview.tarif;
+  if (remember) preview.history.push(old);
+  preview.tarif = tarif;
+  preview.card.render(tarif, { previewMode: true });
+  if (tarif.w !== old.w || tarif.h !== old.h) {
+    const h = preview.kind === 'create' ? Math.min(tarif.h + 1, 7) : tarif.h;
+    grid.update(preview.card.el, isWide() ? { w: tarif.w, h } : { h });
+  }
+  previewStatus(text);
+  revealPreview();
+}
+
+// "Karar şeridi burada": kutuya bakıp Evet/Hayır'ı kaçıran kullanıcı için
+function nudge() {
+  const bar = preview?.card.el.querySelector('.card-bar');
+  if (!bar) return;
+  bar.classList.remove('nudge');
+  void bar.offsetWidth; // animasyon baştan başlasın
+  bar.classList.add('nudge');
+  revealPreview();
 }
 
 function acceptPreview() {
@@ -345,7 +446,7 @@ function acceptPreview() {
     }
     setStatus('Kutu güncellendi.', 'ok');
   }
-  preview = null;
+  previewClosed();
   clearTarget();
   persist();
   updateEmptyHint();
@@ -365,7 +466,7 @@ function rejectPreview() {
     }
     setStatus('Değişikliği uygulamadım, kutu eski halinde.', 'info');
   }
-  preview = null;
+  previewClosed();
   updateEmptyHint();
 }
 
@@ -373,6 +474,7 @@ function rejectPreview() {
 // DÜZENLE VE SİL (Z6)
 // =============================================================
 function setTarget(id) {
+  if (preview) { nudge(); return; }
   const it = data.items.find((x) => x.id === id);
   if (!it) return;
   target = id;
@@ -430,27 +532,41 @@ function setupComposer() {
 async function submit(raw, { forceTarget } = {}) {
   const text = String(raw ?? '').trim();
   if (!text || busy) return;
+  // Önizleme açıkken yazılan şey ya karardır ("evet") ya da düzeltme ("mavi yap")
   if (preview || themePreview) {
-    setStatus(preview ? 'Önce önizlemedeki kutu için “Evet” ya da “Hayır” de.' : 'Önce arkaplan önizlemesi için “Evet” ya da “Hayır” de.', 'error');
-    return;
+    const answer = decision(text);
+    if (answer) {
+      $('#intent').value = '';
+      if (preview) (answer === 'evet' ? acceptPreview : rejectPreview)();
+      else (answer === 'evet' ? acceptTheme : rejectTheme)();
+      return;
+    }
+    if (preview) { await refinePreview(text); return; }
   }
 
-  const targetId = forceTarget ?? target;
+  const targetId = themePreview ? null : forceTarget ?? target;
   const it = targetId ? data.items.find((x) => x.id === targetId) : null;
   let intent = text;
   if (pendingClarify && !it) intent = `${pendingClarify.intent}\n(Soru: ${pendingClarify.question} Cevap: ${text})`;
+  else if (themePreview) intent = `${themeIntent.slice(0, 200)}\n(Arkaplan için düzeltme: ${text.slice(0, 250)})`;
 
   setBusy(true);
-  setStatus(it ? 'Kutu düzenleniyor…' : 'Kutu kuruluyor…', 'loading');
+  setStatus(themePreview ? 'Arkaplan değişiyor…' : it ? 'Kutu düzenleniyor…' : 'Kutu kuruluyor…', 'loading');
+  const themeBefore = themePreview;
   let env;
   try {
     env = await askForBox({ intent, widget: it ? withRealSize(it) : undefined, canvas: canvasSummary(it?.id) });
   } catch (e) {
-    setStatus(e instanceof UserFacingError ? e.message : 'Beklenmeyen bir hata oldu. Sayfa çalışmaya devam ediyor; tekrar dener misin?', 'error');
-    if (!(e instanceof UserFacingError)) console.error(e);
+    if (themeBefore) previewTheme(themeBefore); // karar düğmeleri kaybolmasın
+    if (themeBefore) toast(errorText(e)); else setStatus(errorText(e), 'error');
     return;
   } finally {
     setBusy(false);
+  }
+  if (themeBefore && env.action !== 'theme') { // arkaplan kararı verilmeden kutuya geçilmez
+    previewTheme(themeBefore);
+    toast('Önce arkaplan için “Evet” ya da “Hayır” de, sonra kutuya geçelim.');
+    return;
   }
 
   $('#intent').value = '';
@@ -467,6 +583,7 @@ async function submit(raw, { forceTarget } = {}) {
       break;
     case 'theme':
       pendingClarify = null;
+      themeIntent = intent;
       previewTheme(env.theme);
       break;
     case 'update':
@@ -482,6 +599,41 @@ async function submit(raw, { forceTarget } = {}) {
   }
 }
 
+// Yazıyla (ya da sesle) verilen karar
+function decision(text) {
+  const t = normalizeIntent(text);
+  if (/^(evet|olur|tamam|sakla|kaydet|beğendim|evet sakla)$/.test(t)) return 'evet';
+  if (/^(hayır|olmaz|istemiyorum|vazgeç|beğenmedim|hayır istemiyorum)$/.test(t)) return 'hayır';
+  return null;
+}
+
+function errorText(e) {
+  if (e instanceof UserFacingError) return e.message;
+  console.error(e);
+  return 'Beklenmeyen bir hata oldu. Sayfa çalışmaya devam ediyor; tekrar dener misin?';
+}
+
+// Saklamadan önce değiştirme: önizlemedeki tarif + istek → yeni önizleme
+async function refinePreview(text) {
+  const p = preview;
+  setBusy(true);
+  setStatus('Önizleme değişiyor…', 'loading');
+  try {
+    const env = await askForBox({ intent: text, widget: p.tarif, canvas: canvasSummary(p.itemId) });
+    if (preview !== p) return; // beklerken Evet/Hayır denmiş
+    if (env.widget) {
+      $('#intent').value = '';
+      changePreview(rollCounters(stampDaily(fitHeight(env.widget), p.tarif, todayStr()), todayStr()), 'Değiştirdim. Böyle nasıl?');
+    } else {
+      previewStatus(env.question ?? env.message ?? 'Bu kutuyu nasıl değiştireyim? Sayfanın arkaplanını kutuya karar verdikten sonra değiştirebiliriz.');
+    }
+  } catch (e) {
+    if (preview === p) previewStatus(errorText(e), 'error'); // kutu ve karar şeridi yerinde kalır
+  } finally {
+    setBusy(false);
+  }
+}
+
 function setBusy(b) {
   busy = b;
   $('#send').disabled = b;
@@ -491,8 +643,8 @@ function setBusy(b) {
 function setStatus(text, kind = 'info', actions = []) {
   const s = $('#status');
   s.replaceChildren(el('span', null, text));
-  actions.forEach(([label, fn], i) => {
-    const b = el('button', i === 0 ? 'bar-yes' : 'bar-no', label);
+  actions.forEach(([label, fn, cls], i) => {
+    const b = el('button', cls ?? (i === 0 ? 'bar-yes' : 'bar-no'), label);
     b.type = 'button';
     b.onclick = () => fn();
     s.append(b);

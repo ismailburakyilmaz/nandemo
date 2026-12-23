@@ -26,7 +26,8 @@ Bu dosya, “bu nasıl çalışıyor?” sorusuna kendi cümlelerinle cevap vere
    ```
    Dikkat: `progress` bloğu `"of": "su"` ile sayaca **bağlanmış**. Kutuyu kuran şey bu birleştirme.
 6. **Tarayıcı tekrar doğrular** (savunma derinliği), sonra **`layout.js` → `fitHeight()`** içerik sığsın diye kutunun boyunu ayarlar.
-7. **`app.js` → `showCreatePreview()`**: Kutu kesik çizgili **önizleme** olarak tuvale gelir ve “**Saklayayım mı?**” diye sorar.
+7. **`app.js` → `showCreatePreview()`**: Kutu kesik çizgili **önizleme** olarak tuvale gelir ve “**Saklayayım mı?**” diye sorar. Öbür kutular soluklaşır, altta Evet/Hayır şeridi durur.
+   - **Değiştirmek istersen** → yazdığın istek önizlemedeki tarifle birlikte Gemini'ye gider (`refinePreview()`), yeni hali yine önizleme olarak gelir. “Başka renk” ve “Sadeleştir” yapay zekâya sormadan anında olur (`tweakPreview()`), kota harcamaz.
    - **Evet** → `data.items`'a eklenir, `store.js` localStorage'a yazar.
    - **Hayır** → gridstack'ten kaldırılır, hiçbir yere yazılmaz.
 8. **`render.js` → `renderBlocks()`**: Her yapı taşı için hazır bir çizim fonksiyonu var (`BUILDERS.counter`, `BUILDERS.progress`…). Metinler hep `textContent` ile basılır, `innerHTML` hiç kullanılmaz. Bu yüzden LLM “<script>” yazsa bile ekranda sadece düz yazı olarak görünür.

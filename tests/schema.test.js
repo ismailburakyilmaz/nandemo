@@ -62,3 +62,13 @@ test('güvenli bağlantı', () => {
     assert.equal(isSafeUrl(u), false, u);
   }
 });
+
+import { isSticker } from '../js/schema.js';
+test('çıkartma yalnızca emoji olabilir', () => {
+  for (const s of ['🐈', '🐾', '☀️', '👩‍🚀', '🇹🇷', '❤️']) assert.equal(isSticker(s), true, s);
+  for (const s of ['kedi', '12', '', '<b>', '🐈 a', 'https://x.y', 5, null]) assert.equal(isSticker(s), false, String(s));
+  const t = (stickers) => ({ title: 'X', w: 3, h: 2, style: { stickers }, blocks: [{ type: 'text', text: 'a' }] });
+  assert.equal(validateTarif(t(['🐈', '🧶'])).ok, true);
+  assert.equal(validateTarif(t(['🐈', '🐈', '🐈', '🐈', '🐈', '🐈'])).ok, false);
+  assert.equal(validateTarif(t(['<img>'])).ok, false);
+});

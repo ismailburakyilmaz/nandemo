@@ -207,6 +207,10 @@ function update(text, w, today) {
   if (col && /renk|yap/.test(text)) { t.style.hue = hues[col]; delete t.color; changed = true; }
   if (/sade/.test(text)) { Object.assign(t.style, { mood: 'sakin', surface: 'duz', decor: 'yok' }); changed = true; }
   if (/eğlenceli|neşeli/.test(text)) { Object.assign(t.style, { mood: 'canli', font: 'yuvarlak', decor: 'cicek', shape: 'hap' }); changed = true; }
+  if (/çizim|çıkartma|resim/.test(text)) {
+    t.style.stickers = /kedi/.test(text) ? ['🐈', '🐾', '🧶'] : [t.emoji ?? '✨', '✨', '🌿'];
+    changed = true;
+  }
   if (/karanlık|koyu/.test(text)) { t.style.mood = 'koyu'; changed = true; }
 
   return changed

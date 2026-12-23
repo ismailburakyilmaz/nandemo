@@ -6,7 +6,7 @@
 // değişkeninde (GEMINI_API_KEY) durur; tarayıcıya hiç gitmez.
 // =============================================================
 
-import { askWithFallback, LlmError, DEFAULT_MODEL, FALLBACK_MODELS } from '../js/gemini.js';
+import { askWithFallback, LlmError, modelsFor } from '../js/gemini.js';
 import { validateTarif, isValidTimeZone } from '../js/schema.js';
 import { SURFACES, SHAPES } from '../js/style.js';
 import { PROMPT_VERSION } from '../js/prompt.js';
@@ -17,7 +17,7 @@ function fail(res, status, code, message) {
   res.status(status).json({ error: { code, message } });
 }
 
-export const config = { maxDuration: 30 };
+export const config = { maxDuration: 45 };
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') return fail(res, 405, 'method', 'Sadece POST kabul edilir.');
@@ -37,7 +37,7 @@ export default async function handler(req, res) {
 
   if (canvas !== undefined && !validCanvas(canvas)) return fail(res, 400, 'input', 'Tuval özeti bozuk.');
 
-  const models = [...new Set([process.env.GEMINI_MODEL || DEFAULT_MODEL, ...FALLBACK_MODELS])];
+  const models = modelsFor(intent, process.env.GEMINI_MODEL || undefined, widget);
   try {
     const { envelope, usage, model } = await askWithFallback({
       apiKey: process.env.GEMINI_API_KEY,
