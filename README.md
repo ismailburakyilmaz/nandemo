@@ -141,10 +141,10 @@ npm run dev                 # http://localhost:3000  (anahtarsız: /?mock=1)
 | 2. Metamorfik | “İstanbul hava durumu” = “İSTANBUL HAVA DURUMU” = “  istanbul   hava durumu!!!” aynı girdiye dönüşmeli. Türkçe İ→i, I→ı tuzağı dahil. Anlam değiştiren fark (8 → 6 bardak) korunmalı | `npm test` | ✅ |
 | 2. Snapshot | Kutunun arkasındaki açıklama metni | `npm test` | ✅ |
 | 2. Örtük kahin | Kutu içeriği taşmasın (`fitHeight`), sayfa çökmesin | `npm test` · e2e | ✅ |
-| 3. Uçtan uca + görsel regresyon | Demo adımlarının hepsi otomatik (giriş, 4+ kutu, Hayır, netleştirme, önizlemeyi değiştirme, iyileştir, çevir, taşı, boyutlandır, sil, yenile, öneri, görünüm değiştirme, tuval teması, 4 tür API hatası, bozuk kayıt) + boş/dolu tuval `toHaveScreenshot` | `npm run test:e2e` | ✅ 19/19 |
-| 4. Canlı eval (gerçek Gemini) | Golden set, aynı istek 2 kez → aynı hash mi, metamorfik gruplar, süre, token, maliyet | `npm run test:live` | aşağıda |
+| 3. Uçtan uca + görsel regresyon | Demo adımlarının hepsi otomatik (giriş, 4+ kutu, Hayır, netleştirme, önizlemeyi değiştirme, iyileştir, çevir, taşı, boyutlandır, sil, yenile, öneri, görünüm değiştirme, tuval teması, 4 tür API hatası, bozuk kayıt) + boş/dolu tuval `toHaveScreenshot` | `npm run test:e2e` | ✅ 20/20 |
+| 4. Canlı eval (gerçek Gemini) | Golden set, aynı istek 2 kez → aynı hash mi, metamorfik gruplar, süre, token, maliyet | `npm run test:live` | komut hazır, otomatik koşu yapılmadı; elle denemeler aşağıda |
 
-**Son çalıştırma:** `npm test` → **93/93**, `npm run test:e2e` → **19/19**
+**Son çalıştırma:** `npm test` → **93/93**, `npm run test:e2e` → **20/20**
 
 ### Determinizm nasıl sağlandı?
 
@@ -161,21 +161,33 @@ npm run dev                 # http://localhost:3000  (anahtarsız: /?mock=1)
 
 Testler gerçek bir hata da yakaladı: kart çevrildiğinde görünmeyen ön yüz tıklamaları yakalıyordu, arkadaki “geri dön” düğmesine basılamıyordu. Uçtan uca test kırmızı yandı, CSS düzeltildi.
 
-### Canlı değerlendirme sonuçları
+Bir hatayı da testler değil, demo videosunu çekerken ben buldum: içeriği değişen kutu bir daha sürüklenemiyordu, çünkü başlığı yeniden çiziliyor ama sürükleme eski başlığa bağlı kalıyordu. Düzeltildi ve aynı hata geri gelmesin diye uçtan uca teste eklendi.
 
-<!-- npm run test:live çıktısı (tests/live/last-run.md) buraya -->
-_Henüz çalıştırılmadı._
+### Canlı sitede, gerçek Gemini ile elle denemeler
+
+23 Aralık 2026'da canlı sitede yazdığım istekler ve gelenler. Hepsi [demo videosunda](https://youtu.be/3ye5HMVW91c) görünüyor.
+
+| İstek | Gelen | Sonuç |
+|---|---|---|
+| arkaya yağmurlu bir gece şehri çiz | Pencereleri yanan binalar ve yağan yağmur (arkaplan) | ✅ |
+| tokyoda saat kaç | `clock`, Tokyo saat dilimi | ✅ |
+| her gün bana uzaydan bir bilgi öğret | `daily`, 7 kartlık deste | ✅ |
+| annemi haftada 2 kere arayayım unutuyorum | `counter` + ona bağlı `progress` | ✅ |
+| samsun hava durumu | `weather`, 13°C (videoda “Hayır” dediğim kutu) | ✅ |
+| yola çıkmama kaç gün var | Tarihi uydurmadı, sordu; “30 Ocak 08:00” deyince `countdown`, 37 gün | ✅ |
+| altına bavul listesi ekle… | Yeni kutu açmadı, aynı kutuya `checklist` ekledi | ✅ |
+| Deste bitince gelen öneriye “Evet” | Yeni 7 kartlık deste; ilk sorusu eskisine çok benziyordu | ⚠️ |
 
 ### Sorgu başına maliyet
 
-Gemini'nin ücretsiz katmanında **0 TL**. Ücretli katman olsaydı (girdi $0.30 / çıktı $2.50, 1M token başına) yaklaşık değer canlı eval tablosunda. Aynı niyet aynı gün tekrar sorulursa önbellekten gelir, hiç çağrı yapılmaz.
+Gemini'nin ücretsiz katmanında **0 TL**. Ücretli katmanda kutu başına kabaca **0,3 sent** ederdi. Bu bir tahmin: istek başına yaklaşık 4.000 girdi ve 400 çıktı token'ı, `gemini-3.1-flash-lite` [fiyatı](https://ai.google.dev/gemini-api/docs/pricing) (1M token başına girdi $0.25, çıktı $1.50) ve hız için aynı anda iki modele sorulması. Aynı niyet aynı gün tekrar sorulursa önbellekten gelir, hiç çağrı yapılmaz.
 
 ## Sınırlamalar (dürüstçe)
 
 - Giriş gerçek bir kimlik doğrulama değil. Kullanıcı adıyla yerel oturum açılıyor, veriler o tarayıcıda kalıyor. Ödev bunu kabul ediyor, ama çok cihazlı kullanım için Supabase Auth + veritabanı gerekir.
 - `/api/intent` için istek sınırlaması (rate limit) yok. Ücretsiz kota model başına sayıldığı için beş farklı model denenir; hepsi doluysa kullanıcı anlaşılır bir mesaj ve “Tekrar dene” görür.
 - Günlük kartları yapay zekâ yazar, yanlış olabilir. Hafif model yazdıysa ikinci bir çağrı şüpheli kartları eler; her cevabın yanında yine de “Doğrula ↗” bağlantısı var.
-- Günlük kartların cevaplarını yapay zekâ yazar, yanlış olabilir. Bu yüzden kartlarda “Doğrula” bağlantısı var; otomatik doğruluk denetimi yok.
+- Deste bitince önerilen yeni deste, eski sorulardan birini benzer sözlerle tekrar edebiliyor.
 - Yazılan istekler Gemini'ye gider. Ücretsiz katmanda Google bunları ürünlerini geliştirmek için kullanabilir; giriş ekranında özel bilgi yazılmaması söylenir.
 - Telefonda tuval tek sütuna iner. Bu görünümde yapılan taşımalar masaüstü düzenini bozmasın diye kaydedilmez.
 
