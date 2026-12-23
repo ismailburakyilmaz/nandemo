@@ -311,3 +311,51 @@ test('“arkaya ... çiz” kutu değil arkaplan isteğidir', async ({ page }) =
   await page.reload();
   await expect(page.locator('.fx-yagmur')).toBeAttached();
 });
+
+test('içeriği değişen kutu da sürüklenir ve boyutlanır (başlık yeniden çizilince sürükleme kopmasın)', async ({ page }) => {
+  await login(page, at('2026-12-23T14:00'), 'surukle');
+  const dragOk = async (c) => {
+    await c.evaluate((e) => e.scrollIntoView({ block: 'center' }));
+    await page.waitForTimeout(400);
+    const pos = async () => [await c.getAttribute('gs-x'), await c.getAttribute('gs-y')].join();
+    const before = await pos();
+    const h = await c.locator('.card-front .card-head').boundingBox();
+    const dx = h.x > 500 ? -260 : 260;
+    await page.mouse.move(h.x + 60, h.y + 18);
+    await page.mouse.down();
+    await page.mouse.move(h.x + 60 + dx, h.y + 120, { steps: 15 });
+    await page.mouse.up();
+    await page.waitForTimeout(400);
+    expect(await pos()).not.toBe(before);
+  };
+  await say(page, 'her gün bana bir kelimenin nereden geldiğini öğret');
+  await yes(page);
+  const deck = card(page, 'Kelimeler nereden geldi');
+  await deck.getByRole('button', { name: 'Cevabı gör' }).click();
+  await deck.getByRole('button', { name: 'Yeni öğrendim' }).click();
+  await dragOk(deck);
+
+  await say(page, 'yola çıkmama kaç gün var');
+  await expect(page.locator('#status')).toContainText('Ne zaman yola çıkıyorsun?');
+  await say(page, '30 ocak 08:00');
+  await yes(page);
+  const trip = card(page, 'Yola çıkış');
+  await trip.locator('button[title="Bu kutuyu iyileştir"]').click();
+  await say(page, 'altına bavul listesi ekle: şarj aleti, kulaklık, kalın mont');
+  await yes(page);
+  await dragOk(trip);
+  await trip.locator('input[type=checkbox]').first().click();
+  await dragOk(trip);
+
+  const w0 = Number(await deck.getAttribute('gs-w'));
+  await deck.evaluate((e) => e.scrollIntoView({ block: 'center' }));
+  await deck.hover();
+  const handle = deck.locator('.ui-resizable-se');
+  await handle.hover();
+  const hb = await handle.boundingBox();
+  await page.mouse.move(hb.x + hb.width / 2, hb.y + hb.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(hb.x - 130, hb.y + 90, { steps: 12 });
+  await page.mouse.up();
+  await expect.poll(async () => Number(await deck.getAttribute('gs-w'))).not.toBe(w0);
+});

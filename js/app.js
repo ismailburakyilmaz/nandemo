@@ -212,6 +212,10 @@ function createCard(id) {
     art.style.bottom = `${content.clientHeight - H + 6}px`;
   };
   const sizes = new ResizeObserver(fitArt);
+  // Başlıklar bir kez kurulur, içleri yenilenir: gridstack sürüklemeyi bu öğelere bağlar.
+  // Her çizimde yeni başlık yapılırsa içeriği değişen kutu bir daha sürüklenemez.
+  const head = el('div', 'card-head');
+  const bhead = el('div', 'card-head');
   const card = {
     id,
     el: item,
@@ -247,8 +251,7 @@ function createCard(id) {
       stickers.replaceChildren(...(st.stickers ?? []).map((s) => el('span', null, s)));
 
       // ön yüz
-      const head = el('div', 'card-head');
-      head.append(el('span', 'card-emoji', tarif.emoji ?? '▫️'), el('span', 'card-title', tarif.title));
+      head.replaceChildren(el('span', 'card-emoji', tarif.emoji ?? '▫️'), el('span', 'card-title', tarif.title));
       if (!previewMode) {
         const actions = el('div', 'card-actions');
         actions.append(
@@ -277,8 +280,7 @@ function createCard(id) {
 
     renderBack(tarif) {
       const st = resolveStyle(tarif);
-      const bhead = el('div', 'card-head');
-      bhead.append(el('span', 'card-title', 'Bu kutunun tarifi'));
+      bhead.replaceChildren(el('span', 'card-title', 'Bu kutunun tarifi'));
       const flipBack = el('div', 'card-actions');
       flipBack.append(button('⟲', 'Ön yüze dön', () => item.classList.remove('flipped')));
       bhead.append(flipBack);

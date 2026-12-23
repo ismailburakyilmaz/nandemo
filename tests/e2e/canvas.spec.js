@@ -136,6 +136,7 @@ test('İmza B: sayaç hedefe ulaşınca tuval kendiliğinden öneri getirir', as
   await login(page);
   await say(page, '2 kitap okuma hedefim');
   await page.click('.bar-yes');
+  await page.waitForTimeout(400); // saklanan kutu ~0,3 sn yerine oturur; insan da o sürede başka yere basamaz
   const water = card(page, 'Okuma hedefi');
   await water.locator('button[aria-label="Okunan artır"]').click();
   await water.locator('button[aria-label="Okunan artır"]').click();
